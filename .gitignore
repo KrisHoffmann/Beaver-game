@@ -1,0 +1,18 @@
+node_modules/
+dist/
+coverage/
+*.tsbuildinfo
+.DS_Store
+*.log
+
+# secrets and signing keys
+.env*
+*.pem
+*.jks
+*.p8
+*.p12
+keystore.properties
+
+# personal Claude settings and disposable session handoffs
+.claude/settings.local.json
+/plans/
