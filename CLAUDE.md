@@ -3,7 +3,7 @@
 A mobile base-building game (Clash of Clans meets Hay Day) with animals. You start as a beaver; your dam is the base you expand and defend. `beaver-game` is a working title.
 
 - `docs/game-design.md`: the concept, core loop, first playable version and open questions. **Read before designing or building a feature.** It separates Kris' decisions from proposals.
-- **Status:** skeleton only. One placeholder scene, one tested simulation module. No art, saving, backend or native builds.
+- **Status:** canal prototype. Dig canals by dragging, logs become planks, planks raise the dam, water reaches further. Not built yet: saving, real offline progress, raids, repair beaver, real art, native builds.
 
 Keep this file short: current rules and state only. Feature history and the "why" go in `docs/<topic>.md`, linked from here.
 
@@ -27,7 +27,7 @@ TypeScript, Phaser 4, Vite, Vitest. Planned: Capacitor for iOS/Android, with the
 - `src/sim/`: game rules as pure functions, `state in, state out`. No Phaser, no browser APIs, no `Date.now()` or `Math.random()`; pass time and randomness in. ESLint enforces this. It keeps rules testable and lets a server reuse them later.
 - `src/scenes/`: Phaser scenes. They draw state and pass input to the simulation; they contain no game rules.
 - `src/sim/balance.ts`: every tunable number (costs, rates, caps). No magic numbers elsewhere in the simulation.
-- Live play and offline progress use the same `advance(state, now)` path.
+- `advance(state, now)` replays fixed steps, at most 60 seconds per call. Longer absences are skipped until offline progress gets its own rate calculation (see the design doc).
 - Once saves exist: give them a version number, and migrate old saves instead of breaking them.
 
 ## Conventions

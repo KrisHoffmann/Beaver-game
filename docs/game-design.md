@@ -10,7 +10,7 @@ A build-your-town game, a fusion of Clash of Clans and Hay Day, based on animals
 - **Raids:** your setup does the work; you prepare, then watch. A **repair beaver** plugs leaks automatically for as long as its hut stands. Hut and beaver can be upgraded.
 - **Lead character:** the beaver. Animal neighbours appear in side stories and as helpers that upgrade parts of the base. Playing as another animal is undecided.
 - **Camera:** angled top-down, like Clash of Clans and Hay Day.
-- **Automation:** Kris wants a Factorio-like layer: wood moves by itself from tree farms to builders and machines.
+- **Automation:** Kris wants a Factorio-like layer: wood moves by itself from tree farms to builders and machines. **Canals are the conveyor belts.**
 
 Everything below is a **proposal** until Kris confirms it.
 
@@ -24,6 +24,10 @@ Real beavers dig canals to float wood home. So the conveyor belts are **canals**
 - **Production feeds defence.** Watchtowers and the repair beaver use planks and mud delivered by canal, so a good layout is a good defence.
 
 The main choices: where to route canals, and whether to spend on growth or on a stronger dam.
+
+## Map view
+
+The prototype uses a straight grid with objects drawn at an angle, not the diamond grid of Clash of Clans. The whole map fits a portrait phone with 48 px tiles, and straight drags are easier with a finger. This only affects `src/scenes/`, so it can still change.
 
 ## Showing water height from above
 
@@ -59,6 +63,8 @@ Goal: find out whether laying canals and watching the base survive is fun, befor
 3. Dam strength, leaks, repair beaver hut
 4. One watchtower and one fox or wolf raid
 5. Saving, including offline progress
+
+Steps 1 and 2 are built as a prototype (2026-12-24). Building placement and moving are not in yet.
 
 Leave out for now: accounts, multiplayer, purchases, neighbours, seasons.
 
