@@ -2,7 +2,7 @@
 
 A mobile base-building game (Clash of Clans meets Hay Day) with animals. You start as a beaver; your dam is the base you expand and defend. `beaver-game` is a working title.
 
-- `docs/game-design.md`: the concept, core loop, first playable version and open questions. **Read before designing or building a feature.** Items marked "proposal" are not decided yet.
+- `docs/game-design.md`: the concept, core loop, first playable version and open questions. **Read before designing or building a feature.** It separates Kris' decisions from proposals.
 - **Status:** skeleton only. One placeholder scene, one tested simulation module. No art, saving, backend or native builds.
 
 Keep this file short: current rules and state only. Feature history and the "why" go in `docs/<topic>.md`, linked from here.

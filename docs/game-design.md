@@ -4,54 +4,72 @@
 
 A build-your-town game, a fusion of Clash of Clans and Hay Day, based on animals. You start as a beaver. Your dam is the base you defend, and you keep building it out further.
 
+## Decided by Kris (2026-12-24)
+
+- **Mood:** cosy base builder first, with raids and action as the spice.
+- **Raids:** your setup does the work; you prepare, then watch. A **repair beaver** plugs leaks automatically for as long as its hut stands. Hut and beaver can be upgraded.
+- **Lead character:** the beaver. Animal neighbours appear in side stories and as helpers that upgrade parts of the base. Playing as another animal is undecided.
+- **Camera:** angled top-down, like Clash of Clans and Hay Day.
+- **Automation:** Kris wants a Factorio-like layer: wood moves by itself from tree farms to builders and machines.
+
 Everything below is a **proposal** until Kris confirms it.
 
-## Is there enough depth?
+## Core idea: water connects everything
 
-Yes, if **water** is the central mechanic. With only a beaver skin on Clash of Clans, there is little reason to choose this game. Real beavers build dams to make a pond that protects their lodge from predators, so building, growing and defending are already one system:
+Real beavers dig canals to float wood home. So the conveyor belts are **canals**:
 
-- **A higher dam means more water.** The pond grows and opens new building spots: lodges, lily farms, fishing spots.
-- **Water is defence.** Deep water stops land predators, so the shape of the pond matters as much as towers do.
-- **Water is also risk.** More pressure means leaks. Rain and raids damage the dam; a breach lowers the water and leaves buildings exposed.
+- Tree farm > canal > sawmill > canal > builder or storage. Logs visibly float along.
+- **The dam powers the canals.** A higher dam raises the water, so canals reach further and machines run faster.
+- **Raids threaten production.** A breach lowers the water, distant canals run dry and machines stop until the repair beaver fixes the leak.
+- **Production feeds defence.** Watchtowers and the repair beaver use planks and mud delivered by canal, so a good layout is a good defence.
 
-The main choice for the player: raise the dam for growth, or reinforce it for safety?
+The main choices: where to route canals, and whether to spend on growth or on a stronger dam.
+
+## Showing water height from above
+
+The height is shown by how far the pond spreads over the tiles, darker colour for deeper water, wet or dry canals, and a level gauge on the dam.
 
 ## Core loop
 
-1. Gather wood, mud and food (also while away, up to a storage cap).
-2. Raise or reinforce the dam, and build on and around the pond.
-3. Survive a storm or predator raid.
-4. Repair, earn rewards and unlock the next area or animal.
+1. Farm trees; canals carry the wood to machines.
+2. Machines make planks and mud bricks for building and defence.
+3. Raise or reinforce the dam; the pond grows and opens new space.
+4. A raid or storm tests the setup. Watch, see the weak spot, improve the layout.
 
-## Where long-term depth can come from
+## Keeping automation cosy on a phone
 
-- **Animal neighbours with jobs:** otters fish, moles dig channels, woodpeckers harvest, herons keep watch. Collecting them and choosing where they work is the Hay Day side.
-- **Predators that need different answers:** foxes steal food, wolves attack in packs from land, a bear smashes the dam.
-- **Seasons:** spring floods, summer drought, autumn stockpiling, winter ice that lets land predators walk over the pond.
-- **New rivers:** later chapters with a different landscape, or another lead animal.
+- Draw canals by dragging a finger; moving buildings is free.
+- Short chains: at most two or three steps early on.
+- A bad layout is slower, never a dead end.
+- Few, large tiles instead of Factorio's huge maps.
+
+## Later depth
+
+- **Neighbours with jobs:** otters speed up canals, moles dig tunnels under other canals, woodpeckers harvest, herons spot raids early.
+- **Predators with different targets:** foxes steal stored food, wolves attack huts, a bear smashes the dam.
+- **Seasons:** spring floods, summer drought, autumn stockpiling, winter ice that stops canals.
+- **New rivers** with other landscapes.
 
 ## First playable version
 
-Goal: find out whether raising and defending the dam is fun before investing in art or servers.
+Goal: find out whether laying canals and watching the base survive is fun, before investing in art.
 
-- One river, one screen, placeholder art
-- Wood and mud
-- Dam segments with height and strength; water level follows the lowest segment
-- Three buildings: lodge, storage, watchtower
-- One predator raid and one storm
-- Saving on the device, including offline progress
+1. Tile map with angled top-down view and placeholder art; pond spreads with dam level
+2. Tree farm, canal, sawmill, storage: logs float through and become planks
+3. Dam strength, leaks, repair beaver hut
+4. One watchtower and one fox or wolf raid
+5. Saving, including offline progress
 
-Leave out for now: accounts, multiplayer, purchases, other animals, seasons.
+Leave out for now: accounts, multiplayer, purchases, neighbours, seasons.
 
 ## Risks
 
-- **Player-versus-player raids** need a server, accounts, cheat prevention, matchmaking and enough active players. Start with computer-controlled raids.
-- **Art** is likely the largest workload. Choose one simple style and prove it on one screen first.
-- **Content volume:** this genre depends on regular new content. Systems that combine (water, seasons, animals) are cheaper than many one-off levels.
+- **Fiddly controls:** canal building on a small screen is the biggest unknown, so test it on a phone first.
+- **Offline progress:** replaying every floating log for hours away is too slow. Calculate each chain's output rate and cap it by storage.
+- **Player-versus-player raids** need servers, cheat prevention and many players. Start with computer-controlled raids.
+- **Art** is likely the largest workload. Prove one simple style on one screen first.
 
-## Open questions for Kris
+## Open questions
 
-1. Cosy with some danger (closer to Hay Day), or combat first (closer to Clash)?
-2. During a raid: do you act yourself (plug leaks, place defenders), or watch your setup do the work?
-3. Always a beaver with animal neighbours, or play as other animals later?
-4. Side view (shows water height clearly) or the angled top-down view of Clash and Hay Day?
+1. Do raids come at a moment the player chooses, or on a timer? Proposal: the player starts them, plus announced storms.
+2. Can raids happen while the player is away? Proposal: no, to keep it cosy.
