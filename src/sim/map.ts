@@ -1,4 +1,4 @@
-export type BuildingKind = 'trees' | 'sawmill' | 'storage'
+export type BuildingKind = 'trees' | 'sawmill' | 'storage' | 'hut'
 export interface Tile {
   x: number
   y: number
@@ -8,7 +8,7 @@ export interface Tile {
 export const DAM_ROW = 3
 
 const GROUND = [
-  '........',
+  '...B....',
   '.T..R...',
   '....R.H.',
   '..RR....',
@@ -22,7 +22,7 @@ const GROUND = [
 export const COLS = 8
 export const ROWS = DAM_ROW + 1 + GROUND.length
 
-const KINDS: Record<string, BuildingKind> = { T: 'trees', S: 'sawmill', H: 'storage' }
+const KINDS: Record<string, BuildingKind> = { T: 'trees', S: 'sawmill', H: 'storage', B: 'hut' }
 
 export const tileIndex = ({ x, y }: Tile): number => y * COLS + x
 export const tileAt = (index: number): Tile => ({ x: index % COLS, y: Math.floor(index / COLS) })
@@ -36,7 +36,15 @@ export function buildingAt(tile: Tile): BuildingKind | null {
 }
 
 export const isRock = (tile: Tile): boolean => symbol(tile) === 'R'
+/** Buildings that canals can connect to. */
+export function machineAt(tile: Tile): BuildingKind | null {
+  const kind = buildingAt(tile)
+  return kind === 'hut' ? null : kind
+}
+
 export const canDig = (tile: Tile): boolean => symbol(tile) === '.'
+
+export const HUT_TILE: Tile = { x: 3, y: DAM_ROW + 1 }
 
 /** Directions: 0 up, 1 right, 2 down, 3 left. */
 export type Dir = 0 | 1 | 2 | 3

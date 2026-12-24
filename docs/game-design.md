@@ -64,9 +64,25 @@ Goal: find out whether laying canals and watching the base survive is fun, befor
 4. One watchtower and one fox or wolf raid
 5. Saving, including offline progress
 
-Steps 1 and 2 are built as a prototype (2026-12-24). Building placement and moving are not in yet.
+Steps 1, 2, 3 and 5 are built as a prototype (2026-12-24). Building placement and moving are not in yet.
 
 Leave out for now: accounts, multiplayer, purchases, neighbours, seasons.
+
+## Direction after the first playtest (proposal, 2026-12-24)
+
+Kris' feedback: digging works, but the setup alone lacks pleasure and depth; it needs cute characters. He likes the beaver base builder and floated an animal zoo.
+
+**Proposal: a beaver village where animals move in.** Canals stay as the infrastructure, the animals become the reason to build.
+
+- **Habitats attract animals.** An otter wants deep water and fish, frogs want lily pads, a heron wants quiet shallows. The pond and canals you shape decide who comes. This is the zoo idea without cages.
+- **Residents are characters.** Each has a home, visible daily life, a wish and a small story. Tap them, feed them, decorate for them.
+- **Residents change the machine.** The otter speeds up canals, the mole tunnels under a canal, the woodpecker harvests. Collecting animals and improving the factory become one goal.
+- **Wishes give direction.** "The otter wants a fish pie" means designing a new chain: fish + berries > kitchen. Like Hay Day orders, but from someone you know.
+- **Raids threaten residents' homes**, so defending matters emotionally.
+
+Considered: a pure zoo (loses the dam and automation that set this apart) and a heavier factory (deep, but less cosy and harder on a phone).
+
+First test: one otter who moves in when the pond is deep enough, has one wish that needs a new chain, and speeds up canals as a resident.
 
 ## Risks
 

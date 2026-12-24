@@ -1,5 +1,6 @@
 import { BALANCE } from './balance'
 import { canalSpeed, hasWater, type BaseState, type Building, type ItemKind } from './base'
+import { stepDam } from './dam'
 import { buildingAt, canDig, neighbour, opposite, tileAt, tileIndex, type Dir, type Tile } from './map'
 
 /** Catch up to `now` in fixed steps, so the result does not depend on the frame rate. */
@@ -7,17 +8,28 @@ export function advance(state: BaseState, now: number): BaseState {
   // A device clock can move backwards; never take anything away for that.
   const gap = now - state.updatedAt
   if (gap < BALANCE.stepMs) return state
+  if (gap <= 2 * BALANCE.replayMs) return replay(state, gap)
 
+  // Long absence: let the canals settle, measure what one sample earns, and scale that up.
+  const settled = replay(state, BALANCE.replayMs)
+  const sampled = replay(settled, BALANCE.replayMs)
+  const samples = (gap - BALANCE.replayMs) / BALANCE.replayMs
+  const earn = (key: 'logs' | 'planks') =>
+    Math.min(BALANCE.storageCap, settled[key] + Math.floor((sampled[key] - settled[key]) * samples))
+  return { ...sampled, logs: earn('logs'), planks: earn('planks'), updatedAt: now }
+}
+
+function replay(state: BaseState, duration: number): BaseState {
   const draft = structuredClone(state)
-  const steps = Math.floor(Math.min(gap, BALANCE.maxCatchUpMs) / BALANCE.stepMs)
+  const steps = Math.floor(duration / BALANCE.stepMs)
   for (let i = 0; i < steps; i++) step(draft, BALANCE.stepMs / 1000)
-  draft.updatedAt =
-    gap > BALANCE.maxCatchUpMs ? now : state.updatedAt + steps * BALANCE.stepMs
+  draft.updatedAt = state.updatedAt + steps * BALANCE.stepMs
   return draft
 }
 
 /** Mutates its argument; only ever called on the private copy made above. */
 function step(draft: BaseState, seconds: number): void {
+  stepDam(draft, seconds)
   moveItems(draft, seconds)
   for (const building of draft.buildings) {
     if (!hasWater(draft, building.tile)) continue
@@ -68,7 +80,7 @@ function accept(draft: BaseState, building: Building, kind: ItemKind): boolean {
 }
 
 function work(building: Building, seconds: number): void {
-  if (building.kind === 'storage' || building.output >= BALANCE.outputBuffer) return
+  if (building.kind === 'storage' || building.kind === 'hut' || building.output >= BALANCE.outputBuffer) return
   if (building.kind === 'sawmill' && building.input === 0) return
   building.work += seconds
   if (building.work < (building.kind === 'trees' ? BALANCE.treeSeconds : BALANCE.sawSeconds)) return

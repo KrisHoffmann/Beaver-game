@@ -59,7 +59,7 @@ describe('production', () => {
   })
   it('pauses safely when nothing is connected', () => {
     const state = advance(newBase(0), 60_000)
-    expect(state.buildings[0]?.output).toBe(BALANCE.outputBuffer)
+    expect(state.buildings.find((b) => b.kind === 'trees')?.output).toBe(BALANCE.outputBuffer)
     expect(state.planks + state.logs).toBe(0)
   })
   it('never exceeds the storage cap', () => {

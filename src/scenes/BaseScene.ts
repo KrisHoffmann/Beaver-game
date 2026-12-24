@@ -1,112 +1,141 @@
 import * as Phaser from 'phaser'
 import { advance } from '../sim/advance'
-import { BALANCE } from '../sim/balance'
-import { canRaiseDam, damCost, newBase, raiseDam, type BaseState } from '../sim/base'
-import { drawCanal, extendPath, removeCanal } from '../sim/canals'
-import { COLS, ROWS, type Tile } from '../sim/map'
-import { MAP_X, MAP_Y, TILE, drawMap, drawPath } from './drawMap'
+import { hasWater, newBase, raiseDam, upgradeHut, type BaseState } from '../sim/base'
+import { completePath, drawCanal, extendPath, removeCanal } from '../sim/canals'
+import { COLS, DAM_ROW, ROWS, type Tile } from '../sim/map'
+import { loadGame, saveGame } from '../storage'
+import { Hud, type Tool } from './Hud'
+import { drawBeaver, type Mood } from './drawBeaver'
+import { drawBuildings, drawPath, drawSigns } from './drawBuildings'
+import { damTop, drawGround } from './drawGround'
+import { drawWater } from './drawWater'
+import { hintFor } from './hint'
+import { HEIGHT, MAP_X, MAP_Y, RES, TILE, WIDTH, centre, type G } from './view'
 
-type Tool = 'dig' | 'remove'
-const FONT = { fontFamily: 'system-ui, sans-serif', fontSize: '16px', color: '#16323a' }
-const NAMES = { trees: 'Trees', sawmill: 'Sawmill', storage: 'Storage' }
+const SAVE_EVERY_MS = 5000
+const MESSAGE_MS = 6000
+
+const freshBase = () => newBase(Date.now(), Math.floor(Math.random() * 2 ** 31))
 
 export class BaseScene extends Phaser.Scene {
-  private base: BaseState = newBase(Date.now())
+  private base!: BaseState
   private tool: Tool = 'dig'
   private path: Tile[] = []
-  private map!: Phaser.GameObjects.Graphics
-  private preview!: Phaser.GameObjects.Graphics
-  private stock!: Phaser.GameObjects.Text
-  private hint!: Phaser.GameObjects.Text
-  private damLabel!: Phaser.GameObjects.Text
-  private damButton!: Phaser.GameObjects.Rectangle
-  private toolButtons!: Record<Tool, Phaser.GameObjects.Rectangle>
+  private ground!: G
+  private live!: G
+  private hud!: Hud
+  private groundKey = ''
+  private facing: 1 | -1 = 1
+  private happyUntil = 0
+  private message = { text: '', until: 0 }
 
   constructor() {
     super('base')
   }
 
   create() {
-    this.map = this.add.graphics()
-    for (const { kind, tile } of this.base.buildings) {
-      const x = MAP_X + (tile.x + 0.5) * TILE
-      const y = MAP_Y + (tile.y + 1) * TILE
-      const style = { ...FONT, fontSize: '11px', color: '#ffffff', backgroundColor: '#16323acc', padding: { x: 3, y: 1 } }
-      this.add.text(x, y, NAMES[kind], style).setOrigin(0.5, 0.5).setResolution(2).setDepth(1)
-    }
-    this.preview = this.add.graphics()
+    this.cameras.main.setZoom(RES).centerOn(WIDTH / 2, HEIGHT / 2)
+    this.ground = this.add.graphics()
+    this.live = this.add.graphics()
+    this.hud = new Hud(this, {
+      tool: (tool) => (this.tool = tool),
+      dam: () => this.change(raiseDam(this.base)),
+      hut: () => this.change(upgradeHut(this.base)),
+      reset: () => this.change(freshBase()),
+    })
+    this.restore()
 
-    this.add.rectangle(0, 0, 390, MAP_Y, 0xf4ead0).setOrigin(0)
-    this.stock = this.add.text(14, 12, '', { ...FONT, fontStyle: 'bold' }).setResolution(2)
-    this.hint = this.add.text(14, 38, '', { ...FONT, fontSize: '15px', wordWrap: { width: 362 } }).setResolution(2)
-
-    this.add.rectangle(0, MAP_Y + ROWS * TILE, 390, 140, 0xf4ead0).setOrigin(0)
-    this.toolButtons = {
-      dig: this.button(52, 88, 'Dig', () => (this.tool = 'dig')).box,
-      remove: this.button(146, 88, 'Remove', () => (this.tool = 'remove')).box,
-    }
-    const dam = this.button(291, 182, '', () => (this.base = raiseDam(this.base)))
-    this.damButton = dam.box
-    this.damLabel = dam.label
-
-    this.input.on('pointerdown', (p: Phaser.Input.Pointer) => this.touch(p))
-    this.input.on('pointermove', (p: Phaser.Input.Pointer) => p.isDown && this.touch(p))
+    this.input.on('pointerdown', (p: Phaser.Input.Pointer) => this.touch(p, true))
+    this.input.on('pointermove', (p: Phaser.Input.Pointer) => p.isDown && this.touch(p, false))
     this.input.on('pointerup', () => this.finish())
     this.input.on('pointerupoutside', () => this.finish())
+    this.time.addEvent({ delay: SAVE_EVERY_MS, loop: true, callback: () => saveGame(this.base) })
+    // Phones often close a page without warning, so save as soon as it is hidden.
+    document.addEventListener('visibilitychange', () => document.hidden && saveGame(this.base))
+    window.addEventListener('pagehide', () => saveGame(this.base))
   }
 
   update(time: number) {
-    this.base = advance(this.base, Date.now())
-    drawMap(this.map, this.base, time)
-    drawPath(this.preview, this.path)
+    const before = this.base
+    this.base = advance(before, Date.now())
+    if (before.beaver.x !== this.base.beaver.x) this.facing = this.base.beaver.x > before.beaver.x ? 1 : -1
+    if (before.leaks.length > this.base.leaks.length) this.happyUntil = time + 1200
 
-    const { planks, logs, damLevel } = this.base
-    const cap = BALANCE.storageCap
-    this.stock.setText(`Planks ${planks}/${cap}    Logs ${logs}/${cap}    Dam ${damLevel}`)
-    this.hint.setText(this.hintText())
+    const key = `${this.base.damLevel}/${this.reach()}`
+    if (key !== this.groundKey) drawGround(this.ground, this.base)
+    this.groundKey = key
 
-    const cost = damCost(this.base)
-    const price = cost && [`${cost.planks} planks`, cost.logs ? `${cost.logs} logs` : ''].filter(Boolean).join(', ')
-    this.damLabel.setText(price ? `Raise dam\n${price}` : 'Dam complete')
-    this.damButton.setFillStyle(canRaiseDam(this.base) ? 0xf2c14e : 0xd8ccb0)
-    for (const tool of ['dig', 'remove'] as const) {
-      this.toolButtons[tool].setFillStyle(this.tool === tool ? 0x7cc4de : 0xd8ccb0)
-    }
+    const g = this.live.clear()
+    drawWater(g, this.base, time)
+    drawBuildings(g, this.base, time)
+    this.drawRepairBeaver(g, time)
+    drawPath(g, this.path)
+    drawSigns(g, this.base, this.path.length > 0, time)
+    this.hud.update(this.base, this.tool, time < this.message.until ? this.message.text : hintFor(this.base, this.tool))
   }
 
-  private button(x: number, width: number, text: string, onTap: () => void) {
-    const box = this.add.rectangle(x, 780, width, 72, 0xd8ccb0).setInteractive().on('pointerdown', onTap)
-    const label = this.add.text(x, 780, text, { ...FONT, align: 'center' }).setOrigin(0.5).setResolution(2)
-    return { box, label }
+  private restore() {
+    const now = Date.now()
+    const saved = loadGame(now)
+    this.base = saved ? advance(saved, now) : freshBase()
+    if (!saved || now - saved.updatedAt < 60_000) return
+    const planks = this.base.planks - saved.planks
+    const logs = this.base.logs - saved.logs
+    const text =
+      planks + logs > 0
+        ? `Welcome back! Your beavers brought in ${planks} planks and ${logs} logs.`
+        : 'Welcome back! Your beaver kept an eye on the dam.'
+    this.message = { text, until: this.time.now + MESSAGE_MS }
   }
 
-  private touch(pointer: Phaser.Input.Pointer) {
-    const tile = {
-      x: Math.floor((pointer.x - MAP_X) / TILE),
-      y: Math.floor((pointer.y - MAP_Y) / TILE),
+  private change(next: BaseState) {
+    if (next === this.base) return
+    this.base = next
+    saveGame(next)
+  }
+
+  /** Number of rows that have water; the ground is redrawn when it changes. */
+  private reach(): number {
+    let rows = 0
+    while (hasWater(this.base, { x: 0, y: DAM_ROW + 1 + rows })) rows++
+    return rows
+  }
+
+  /** Standing on the dam wall while repairing, in front of the hut at home. */
+  private beaverFeet(): Tile {
+    const { beaver } = this.base
+    const x = centre({ x: beaver.x, y: 0 }).x
+    const home = centre({ x: 0, y: DAM_ROW + 1 }).y + 26
+    const wall = damTop(this.base) + 8
+    return { x: x + (beaver.y - DAM_ROW) * 26, y: wall + (home - wall) * (beaver.y - DAM_ROW) }
+  }
+
+  private drawRepairBeaver(g: G, time: number) {
+    const { beaver, leaks } = this.base
+    const working = beaver.y === DAM_ROW && leaks.some((l) => l.x === beaver.x)
+    const home = beaver.y === DAM_ROW + 1 && leaks.length === 0
+    const mood: Mood = working ? 'work' : home ? 'rest' : 'walk'
+    const { x, y } = this.beaverFeet()
+    // At the ends of the dam, face inwards so the hammer stays on screen.
+    const facing = beaver.x < 0.5 ? 1 : beaver.x > COLS - 1.5 ? -1 : this.facing
+    drawBeaver(g, x, y, mood, facing, time, time < this.happyUntil)
+  }
+
+  private touch(pointer: Phaser.Input.Pointer, first: boolean) {
+    const at = pointer.positionToCamera(this.cameras.main) as Phaser.Math.Vector2
+    const feet = this.beaverFeet()
+    if (first && Math.abs(at.x - feet.x) < 22 && at.y < feet.y + 6 && at.y > feet.y - 44) {
+      this.happyUntil = this.time.now + 1200
+      return
     }
+    const tile = { x: Math.floor((at.x - MAP_X) / TILE), y: Math.floor((at.y - MAP_Y) / TILE) }
     if (tile.x < 0 || tile.x >= COLS || tile.y < 0 || tile.y >= ROWS) return
-    if (this.tool === 'remove') this.base = removeCanal(this.base, tile)
-    else this.path = extendPath(this.path, tile)
+    if (this.tool === 'remove') this.change(removeCanal(this.base, tile))
+    else if (first || this.path.length > 0) this.path = extendPath(this.path, tile)
   }
 
   private finish() {
-    this.base = drawCanal(this.base, this.path)
+    if (this.path.length > 0) this.change(drawCanal(this.base, completePath(this.base, this.path)))
     this.path = []
-  }
-
-  private hintText(): string {
-    const { base } = this
-    if (this.tool === 'remove') return 'Tap or drag over canals to remove them.'
-    if (canRaiseDam(base)) return 'You can raise the dam! Water will reach further.'
-    if (base.damLevel === 1 && base.planks === 0) {
-      const sawing = base.buildings.some((b) => b.kind === 'sawmill' && b.input + b.output + b.work > 0)
-      return sawing
-        ? 'Now drag from the sawmill to the storage.'
-        : 'Drag from the top trees to the sawmill below to dig a canal.'
-    }
-    if (base.damLevel === 2 && base.logs === 0) return 'More trees have water now. Send some logs straight to storage.'
-    if (!damCost(base)) return 'The whole valley has water. Try to improve your layout!'
-    return 'Collect enough to raise the dam.'
   }
 }
