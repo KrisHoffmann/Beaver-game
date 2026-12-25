@@ -1,4 +1,5 @@
 import { noise } from '../models/voxel'
+import type { PlaceId } from '../sim/lands'
 import { COLS, DAM_LEFT, DAM_RIGHT, DAM_ROW, ROWS } from '../sim/map'
 
 /** Ground blocks per tile, and tiles of scenery around the map. */
@@ -7,6 +8,9 @@ export const MARGIN = 9
 export const WIDTH = (COLS + 2 * MARGIN) * CELLS
 export const DEPTH = (ROWS + 2 * MARGIN) * CELLS
 export const BASIN_FLOOR = -0.6
+
+/** Height of rock that was not dug yet. */
+export const ROCK_HEIGHT = 1.2
 
 /** Smooth random hills. */
 export function hills(x: number, y: number): number {
@@ -19,7 +23,7 @@ export function hills(x: number, y: number): number {
 const terrace = (h: number): number => Math.round(h / 0.4) * 0.4
 
 /** Height of the untouched land, with x and y in tiles. */
-export function landHeight(x: number, y: number): number {
+export function landHeight(x: number, y: number, place: PlaceId): number {
   const bump = hills(x * 0.35, y * 0.35)
   if (y < DAM_ROW + 1) {
     // The lake basin, held between two hills
@@ -31,5 +35,7 @@ export function landHeight(x: number, y: number): number {
   }
   if (x >= 0 && x < COLS && y < ROWS) return 0
   const away = Math.max(-x, x - COLS, y - ROWS)
+  // The cave is closed on all sides.
+  if (place === 'cave') return 1.6 + terrace(bump * 1.2)
   return away < 0.6 ? 0 : 0.4 + terrace(away * 0.28 + bump * 1.3)
 }

@@ -1,12 +1,15 @@
 import { DirectionalLight, Box3, Group, HemisphereLight, Mesh, OrthographicCamera, Scene, Sphere, WebGLRenderer, ACESFilmicToneMapping } from 'three'
-import { beaverParts, foxParts, otterModel } from '../models/animals'
-import { decorModel } from '../models/buildings'
+import { beaverParts, otterModel, walrusModel, type Part } from '../models/animals'
+import { decorModel } from '../models/decor'
+import { portalModel } from '../models/portal'
+import { raiderParts } from '../models/raiders'
 import { TOOL_ICONS } from '../models/icons'
 import { goodModel, heartModel } from '../models/nature'
-import type { Vox } from '../models/voxel'
+import { Vox } from '../models/voxel'
 import type { Job } from '../sim/beaver'
-import { DECOR_KINDS, type BuildingKind, type DecorKind } from '../sim/catalog'
+import { DECOR_KINDS, HOMES, type Species, type BuildingKind, type DecorKind } from '../sim/catalog'
 import { GOODS, type Good } from '../sim/goods'
+import type { PlaceId } from '../sim/lands'
 import { buildingShape } from '../world/Village'
 import { blocks } from '../world/view'
 
@@ -14,7 +17,7 @@ const SIZE = 192
 const cache = new Map<string, string>()
 let studio: { renderer: WebGLRenderer; scene: Scene; camera: OrthographicCamera } | null = null
 
-export const beaverPic = (b: { job: Job; tier: number; grown: boolean }): string => `beaver-${b.job}-${b.tier}-${b.grown ? 1 : 0}`
+export const beaverPic = (b: { species: Species; job: Job; tier: number; grown: boolean }): string => `${b.species}-${b.job}-${b.tier}-${b.grown ? 1 : 0}`
 
 /** Photo of a model from the game, taken once when it is first needed. */
 export function photo(name: string): string {
@@ -25,7 +28,7 @@ export function photo(name: string): string {
   const model = subject(name)
   scene.add(model)
   const { center, radius } = new Box3().setFromObject(model).getBoundingSphere(new Sphere())
-  const r = radius * (name.startsWith('beaver') || name === 'otter' ? 0.86 : name === 'fox' || name === 'chief' ? 0.74 : 0.9)
+  const r = radius * (isAnimal(name) || name === 'otter' ? 0.86 : name.startsWith('raider') ? 0.74 : 0.9)
   Object.assign(camera, { left: -r, right: r, top: r, bottom: -r })
   camera.updateProjectionMatrix()
   camera.position.set(center.x + 6, center.y + 8.5, center.z + 14)
@@ -49,6 +52,9 @@ function open() {
   return { renderer, scene, camera: new OrthographicCamera(-1, 1, 1, -1, 0.1, 60) }
 }
 
+const ANIMALS = Object.values(HOMES) as string[]
+const isAnimal = (name: string): boolean => ANIMALS.includes(name.split('-')[0]!) && name.includes('-')
+
 function subject(name: string): Group {
   const group = new Group()
   const add = (vox: Vox, turn = 0): Group => {
@@ -56,24 +62,25 @@ function subject(name: string): Group {
     group.rotation.y = turn
     return group
   }
-  if (name.startsWith('beaver')) {
-    const [, job, tier, grown] = name.split('-') as [string, Job, string, string]
-    for (const { vox, joint } of Object.values(beaverParts(job, Number(tier) as 1 | 2 | 3, grown === '1'))) {
+  const assemble = (parts: Record<string, Part>): Group => {
+    for (const { vox, joint } of Object.values(parts)) {
       const part = new Mesh(vox.mesh(0.1, true), blocks)
       part.position.set(...joint).multiplyScalar(0.1)
       group.add(part)
     }
     return group
   }
-  if (name === 'fox' || name === 'chief') {
-    for (const { vox, joint } of Object.values(foxParts(name === 'chief'))) {
-      const part = new Mesh(vox.mesh(0.1, true), blocks)
-      part.position.set(...joint).multiplyScalar(0.1)
-      group.add(part)
-    }
+  if (isAnimal(name)) {
+    const [species, job, tier, grown] = name.split('-') as [Species, Job, string, string]
+    return assemble(beaverParts(job, Number(tier) as 1 | 2 | 3, grown === '1', species))
+  }
+  if (name.startsWith('raider')) {
+    const [, place, chief] = name.split('-') as [string, PlaceId, string]
     group.rotation.y = 1.15
-    return group
+    return assemble(raiderParts(place, chief === '1'))
   }
+  if (name.startsWith('portal')) return add(portalModel(name.endsWith('road') ? 'road' : 'tunnel', 2))
+  if (name === 'walrus') return add(walrusModel(new Vox(), 0, 0, 0), 0.3)
   if (name === 'otter') return add(otterModel(), -0.5)
   if (name === 'heart') return add(heartModel(), 0.3)
   if (name in TOOL_ICONS) return add(TOOL_ICONS[name as keyof typeof TOOL_ICONS](), name === 'dam' ? 0 : 0.35)
@@ -91,6 +98,10 @@ export function develop(root: ParentNode): void {
 }
 
 const PIXELS = {
+  world: ['.XXXXX.', 'X..X..X', 'X..X..X', 'XXXXXXX', 'X..X..X', 'X..X..X', '.XXXXX.'],
+  plus: ['.......', '...X...', '...X...', '.XXXXX.', '...X...', '...X...', '.......'],
+  minus: ['.......', '.......', '.......', '.XXXXX.', '.......', '.......', '.......'],
+  card: ['.XXXXX.', '.X...X.', '.X.X.X.', '.XXXXX.', '.X.X.X.', '.X...X.', '.XXXXX.'],
   close: ['X.....X', 'XX...XX', '.XX.XX.', '..XXX..', '.XX.XX.', 'XX...XX', 'X.....X'],
   check: ['.......', '......X', '.....XX', 'X...XX.', 'XX.XX..', '.XXX...', '..X....'],
   menu: ['XXXXXXX', '.......', '.......', 'XXXXXXX', '.......', '.......', 'XXXXXXX'],

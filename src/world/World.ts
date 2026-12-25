@@ -1,7 +1,9 @@
-import { ACESFilmicToneMapping, Box3, Color, DirectionalLight, Fog, HemisphereLight, PCFShadowMap, Scene, Vector3, WebGLRenderer } from 'three'
+import { ACESFilmicToneMapping, Box3, DirectionalLight, Fog, HemisphereLight, PCFShadowMap, Scene, Vector3, WebGLRenderer } from 'three'
 import type { BaseState, Building } from '../sim/base'
 import { BUILDINGS } from '../sim/catalog'
+import type { PlaceId } from '../sim/lands'
 import type { Tile } from '../sim/map'
+import type { Connection } from '../sim/realm'
 import { Animals } from './Animals'
 import { CameraRig } from './CameraRig'
 import { DamWall } from './DamWall'
@@ -9,32 +11,47 @@ import { Flow } from './Flow'
 import { Ground } from './Ground'
 import { Marks, type Ghost } from './Marks'
 import { Nature } from './Nature'
-import { Particles } from './Particles'
-import { Village, buildingShape } from './Village'
-import { Raiders } from './Raiders'
 import { Night } from './Night'
+import { Particles } from './Particles'
+import { Portals } from './Portals'
+import { Raiders } from './Raiders'
+import { Village, buildingShape } from './Village'
 import { Lake, flowTime } from './water'
 
 const SUN = new Vector3(-10, 17, 8)
+
+/** Everything that can be seen in one place. */
+function makeSet(state: BaseState, particles: Particles) {
+  const scene = new Scene()
+  const fog = new Fog(0, 50, 90)
+  const sun = new DirectionalLight(0xffffff, 2.7)
+  const sky = new HemisphereLight(0xffffff, 0x6b5a3c, 1.55)
+  scene.fog = fog
+  sun.castShadow = true
+  sun.shadow.mapSize.set(2048, 2048)
+  sun.shadow.normalBias = 0.03
+  sun.shadow.bias = -0.0006
+  const nature = new Nature(state.place)
+  const set = {
+    place: state.place, scene, fog, sun, nature,
+    night: new Night(state.place, scene, sun, sky, fog),
+    ground: new Ground(state), lake: new Lake(state), dam: new DamWall(particles),
+    village: new Village(particles), animals: new Animals(state, particles, nature),
+    flow: new Flow(), raiders: new Raiders(particles), portals: new Portals(), marks: new Marks(),
+  }
+  scene.add(
+    sky, sun, sun.target, set.night.lamps, set.ground.group, set.lake.mesh, set.dam.group, set.village.group, nature.group,
+    set.animals.group, set.flow.group, set.raiders.group, set.portals.group, set.marks.group, particles.mesh,
+  )
+  return set
+}
 
 /** The 3D world. It draws the state and knows nothing about the rules. */
 export class World {
   readonly rig = new CameraRig()
   readonly particles = new Particles()
-  readonly animals: Animals
-  readonly village: Village
-  private readonly raiders: Raiders
-  private readonly night: Night
   private readonly renderer: WebGLRenderer
-  private readonly scene = new Scene()
-  private readonly fog = new Fog(0x8fa8a0, 50, 90)
-  private readonly sun = new DirectionalLight(0xffe0ad, 2.7)
-  private readonly ground: Ground
-  private readonly lake: Lake
-  private readonly dam: DamWall
-  private readonly nature = new Nature()
-  private readonly flow = new Flow()
-  private readonly marks = new Marks()
+  private set: ReturnType<typeof makeSet>
 
   constructor(parent: HTMLElement, state: BaseState) {
     this.renderer = new WebGLRenderer({ antialias: devicePixelRatio < 2, powerPreference: 'high-performance' })
@@ -43,28 +60,30 @@ export class World {
     this.renderer.shadowMap.enabled = true
     this.renderer.shadowMap.type = PCFShadowMap
     parent.append(this.renderer.domElement)
+    this.set = makeSet(state, this.particles)
+  }
 
-    this.scene.background = new Color(0x8fa8a0)
-    this.scene.fog = this.fog
-    const sky = new HemisphereLight(0xcfdfe8, 0x6b5a3c, 1.55)
-    this.night = new Night(this.scene, this.sun, sky, this.fog)
-    this.scene.add(sky, this.sun, this.sun.target, this.night.lamps)
-    this.sun.castShadow = true
-    this.sun.shadow.mapSize.set(2048, 2048)
-    this.sun.shadow.normalBias = 0.03
-    this.sun.shadow.bias = -0.0006
+  get animals(): Animals {
+    return this.set.animals
+  }
+  get village(): Village {
+    return this.set.village
+  }
+  get portals(): Portals {
+    return this.set.portals
+  }
+  get place(): PlaceId {
+    return this.set.place
+  }
 
-    this.ground = new Ground(state)
-    this.lake = new Lake(state)
-    this.dam = new DamWall(this.particles)
-    this.village = new Village(this.particles)
-    this.animals = new Animals(state, this.particles, this.nature)
-    this.raiders = new Raiders(this.particles)
-    this.scene.add(
-      this.raiders.group,
-      this.ground.group, this.lake.mesh, this.dam.group, this.village.group, this.nature.group,
-      this.animals.group, this.flow.group, this.particles.mesh, this.marks.group,
-    )
+  /** Travel to another place, or start this one afresh. */
+  enter(state: BaseState): void {
+    const { ground, nature, sun } = this.set
+    ground.dispose()
+    nature.dispose()
+    sun.shadow.dispose()
+    this.set = makeSet(state, this.particles)
+    this.rig.goTo(20, 14.2, true)
   }
 
   resize(width: number, height: number): void {
@@ -73,23 +92,26 @@ export class World {
     this.rig.resize(width, height)
   }
 
-  update(state: BaseState, seconds: number, time: number, path: readonly Tile[], ghost: Ghost | null): void {
+  update(state: BaseState, seconds: number, time: number, path: readonly Tile[], ghost: Ghost | null, links: readonly Connection[]): void {
+    if (state.place !== this.set.place) this.enter(state)
+    const { ground, lake, dam, nature, village, animals, flow, raiders, portals, night, marks, scene } = this.set
     flowTime(time)
     this.rig.update(seconds)
-    this.ground.update(state)
-    this.lake.update(state, seconds)
-    this.dam.update(state, seconds)
-    this.nature.update(state, this.rig.view(), time)
-    this.village.update(state, seconds, time)
-    this.animals.earshot = this.rig.view()
-    this.animals.update(state, seconds, time, this.lake.height)
-    this.flow.update(state, time)
-    this.raiders.update(state, seconds, time)
-    this.night.update(state, seconds, this.rig.target)
-    this.marks.update(path, ghost, time)
+    ground.update(state)
+    lake.update(state, seconds)
+    dam.update(state, seconds)
+    nature.update(state, this.rig.view(), time)
+    village.update(state, seconds, time)
+    animals.earshot = this.rig.view()
+    animals.update(state, seconds, time, lake.height)
+    flow.update(state, time)
+    raiders.update(state, seconds, time)
+    portals.update(links, state.place, time)
+    night.update(state, seconds, this.rig.target)
+    marks.update(path, ghost, time)
     this.particles.update(seconds)
     this.light()
-    this.renderer.render(this.scene, this.rig.camera)
+    this.renderer.render(scene, this.rig.camera)
   }
 
   /** Building under a point on the screen, roof included. */
@@ -110,18 +132,19 @@ export class World {
 
   /** The shadow follows the camera in whole steps, so its edges do not shimmer. */
   private light(): void {
+    const { fog, sun } = this.set
     // Only the far hills fade into the mist, however far the player zooms out.
     const away = this.rig.camera.position.distanceTo(this.rig.target)
-    this.fog.near = away + 16
-    this.fog.far = away + 52
+    fog.near = away + 16
+    fog.far = away + 52
     const { left, right, top, bottom } = this.rig.view()
     const reach = Math.ceil(Math.max(right - left, bottom - top) * 0.36 + 2) * 1.4
-    const { shadow } = this.sun
-    if (shadow.camera.right !== reach) {
-      Object.assign(shadow.camera, { left: -reach, right: reach, top: reach, bottom: -reach, near: 1, far: 90 })
-      shadow.camera.updateProjectionMatrix()
+    const { camera } = sun.shadow
+    if (camera.right !== reach) {
+      Object.assign(camera, { left: -reach, right: reach, top: reach, bottom: -reach, near: 1, far: 90 })
+      camera.updateProjectionMatrix()
     }
-    this.sun.target.position.set(Math.round(this.rig.target.x), 0, Math.round((top + bottom) / 2))
-    this.sun.position.copy(this.sun.target.position).addScaledVector(SUN, 2)
+    sun.target.position.set(Math.round(this.rig.target.x), 0, Math.round((top + bottom) / 2))
+    sun.position.copy(sun.target.position).addScaledVector(SUN, 2)
   }
 }

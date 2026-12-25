@@ -1,12 +1,13 @@
 import { sfx } from '../sfx'
 import { buildingOn, type BaseState } from '../sim/base'
-import { clearTile, fits, moveBuilding, placeBuilding, placeDecor } from '../sim/build'
+import { clearTile, fits, markRock, moveBuilding, placeBuilding, placeDecor } from '../sim/build'
 import { completePath, drawCanal, extendPath } from '../sim/canals'
 import { BUILDINGS, type BuildingKind } from '../sim/catalog'
 import { isLand, tileIndex, type Tile } from '../sim/map'
 import type { Ghost } from '../world/Marks'
 import { buildingShape } from '../world/Village'
 import type { World } from '../world/World'
+import { ROCK_HEIGHT } from '../world/land'
 import type { Screen } from './Controls'
 import type { Mode } from './mode'
 
@@ -14,6 +15,7 @@ import type { Mode } from './mode'
 export class Tools {
   mode: Mode = { kind: 'look' }
   path: Tile[] = []
+  private marking = true
   /** Distance between the finger and the corner of the building being placed. */
   private grip: { x: number; z: number } | null = null
 
@@ -68,9 +70,14 @@ export class Tools {
   }
 
   tileAt({ x, y }: Screen): Tile | null {
-    const at = this.world.rig.ground(x, y)
-    const tile = at && { x: Math.floor(at.x), y: Math.floor(at.z) }
-    return tile && isLand(tile) ? tile : null
+    const at = (height: number): Tile | null => {
+      const p = this.world.rig.ground(x, y, height)
+      const tile = p && { x: Math.floor(p.x), y: Math.floor(p.z) }
+      return tile && isLand(tile) ? tile : null
+    }
+    // Rock stands above the floor, so the finger touches its top first.
+    const top = this.base.rock.length ? at(ROCK_HEIGHT) : null
+    return top && this.base.rock[tileIndex(top)] ? top : at(0)
   }
 
   begin(at: Screen): boolean {
@@ -86,6 +93,12 @@ export class Tools {
     }
     const tile = this.tileAt(at)
     if (!tile) return false
+    if (mode.kind === 'mine') {
+      const rock = this.base.rock[tileIndex(tile)] ?? 0
+      // The first tile decides whether this stroke marks rock or takes marks away. It may start on the open floor.
+      this.marking = rock !== 2
+      return true
+    }
     if (mode.kind === 'dig') this.path = extendPath(this.base, [], tile)
     // Starting on a rock or tree moves the camera instead.
     return mode.kind !== 'dig' || this.path.length > 0
@@ -129,6 +142,10 @@ export class Tools {
   private edit(tile: Tile, tapped: boolean): void {
     const { mode, base } = this
     const at = tileIndex(tile)
+    if (mode.kind === 'mine') {
+      if (this.change(markRock(base, tile, tapped ? base.rock[at] === 1 : this.marking))) sfx.tap()
+      return
+    }
     if (mode.kind === 'decor') {
       if (this.change(placeDecor(base, mode.decor, tile))) sfx.dig()
       return

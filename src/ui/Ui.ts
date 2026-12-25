@@ -2,15 +2,19 @@ import { BALANCE } from '../sim/balance'
 import { canPay, damCost, storageCap, type BaseState } from '../sim/base'
 import { fits } from '../sim/build'
 import { BUILDINGS, DECOR } from '../sim/catalog'
-import { GOODS } from '../sim/goods'
+import { DISHES, GOODS, type Dish, type Good } from '../sim/goods'
 import { foxesKnow } from '../sim/raid'
+import { all, here, type Realm } from '../sim/realm'
 import { isMuted, sfx, toggleMute } from '../sfx'
 import type { Mode } from '../game/mode'
 import type { Hint } from './hint'
 import { develop, pic, sign } from './pics'
-import { price, sheetHtml, type Sheet } from './sheets'
-import { BUILDING_WORDS, DECOR_WORDS, GOOD_NAMES } from './words'
+import { price } from './bits'
+import { sheetHtml, type Sheet } from './sheets'
+import { BUILDING_WORDS, DECOR_WORDS, GOOD_NAMES, PLACE_WORDS } from './words'
 import './style.css'
+
+const BASICS: readonly Good[] = ['log', 'plank', 'stone']
 
 /** Interface on top of the game canvas. It shows state and reports what the player presses. */
 export class Ui {
@@ -29,11 +33,10 @@ export class Ui {
     this.root.id = 'ui'
     this.root.innerHTML = `
       <div class="labels" data-part="labels"></div>
-      <header><div class="stock" data-part="stock"></div></header>
+      <header><div class="stock" data-part="stock"></div><div class="say" data-part="say" role="status"></div></header>
       <aside><div class="tools"><button class="square" data-act="mute" data-part="mute"></button>
         <button class="square" data-act="open:menu" aria-label="Menu">${sign('menu')}</button></div>
-        <canvas class="map" data-part="map" aria-label="Map of the valley"></canvas><div data-part="night"></div></aside>
-      <div class="say" data-part="say" role="status"></div>
+        <canvas class="map" data-part="map" aria-label="Map of the valley"></canvas><div class="side" data-part="side"></div></aside>
       <footer data-part="bar"></footer>
       <div class="scrim" data-act="close"></div>
       <section class="sheet" data-part="sheet" role="dialog" aria-modal="true" aria-label="Details" inert>
@@ -70,7 +73,8 @@ export class Ui {
 
   close(): void {
     // Olive waits for an answer.
-    if (this.sheet !== 'hello') this.dismiss()
+    if (this.sheet === 'fallen') this.onAction('mourn')
+    else if (this.sheet !== 'hello') this.dismiss()
   }
 
   dismiss(): void {
@@ -79,10 +83,12 @@ export class Ui {
     this.root.classList.remove('open')
   }
 
-  update(state: BaseState, mode: Mode, hint: Hint): void {
-    // Dishes are shown in the barn and the kitchen.
-    const known = GOODS.filter((g) => g !== 'pie' && g !== 'jam' && (state.damLevel > 1 || (g !== 'fish' && g !== 'berry')))
+  update(realm: Realm, mode: Mode, hint: Hint): void {
+    const state = here(realm)
+    // Dishes are shown in the barn and the kitchen, and other goods once there are any.
+    const known = GOODS.filter((g) => !DISHES.includes(g as Dish) && (BASICS.includes(g) || state.stock[g] > 0))
     const cap = storageCap(state)
+    this.part('stock').classList.toggle('many', known.length > 6)
     this.set('stock', known.map((g) => `<span class="pill ${state.stock[g] >= cap ? 'full' : ''}" data-good="${g}">${pic(g, '', GOOD_NAMES[g])}<b>${state.stock[g]}</b></span>`).join(''))
     for (const good of known) {
       const now = state.stock[good]
@@ -91,11 +97,11 @@ export class Ui {
     }
     this.set('say', `${pic(hint.who)}<p>${hint.text}</p>`)
     this.set('mute', sign(isMuted() ? 'mute' : 'sound', isMuted() ? 'Turn sound on' : 'Turn sound off'))
-    this.set('night', nightButton(state))
+    this.set('side', sideButtons(realm, state))
     this.set('bar', bar(state, mode))
 
     if (!this.sheet) return
-    this.set('content', sheetHtml(this.sheet, state, this.message))
+    this.set('content', sheetHtml(this.sheet, realm, this.message))
     const progress = this.root.querySelector<HTMLElement>('[data-cooking]')
     const { cooking, secondsLeft } = state.kitchen
     if (progress && cooking) progress.style.width = `${100 - (secondsLeft / BALANCE.recipes[cooking].seconds) * 100}%`
@@ -134,11 +140,16 @@ export class Ui {
   }
 }
 
-/** Shown once the foxes have found the village. */
-function nightButton(state: BaseState): string {
-  if (!foxesKnow(state)) return ''
-  if (!state.raid) return `<button class="night" data-act="open:night">${sign('moon')} Night ${state.nights + 1}</button>`
-  return `<div class="night on" role="status">${pic('fox')} ${state.raid.foxes.length + state.raid.waiting} left</div>`
+/** Below the map: the other places, the night, and cards that wait for a choice. */
+function sideButtons(realm: Realm, state: BaseState): string {
+  const alarm = all(realm).some((p) => p.raid && p !== state)
+  const travel = realm.places.valley.damLevel > 1 ? `<button class="night world ${alarm ? 'on' : ''}" data-act="open:world">${sign('world')} ${alarm ? 'Raid!' : 'World'}</button>` : ''
+  const cards = state.shared.offer ? `<button class="night cards" data-act="open:charms">${sign('card')} Charm</button>` : ''
+  if (!foxesKnow(state)) return travel + cards
+  const night = state.raid
+    ? `<div class="night on" role="status">${pic(PLACE_WORDS[state.place].raider)} ${state.raid.foxes.length + state.raid.waiting} left</div>`
+    : `<button class="night" data-act="open:night">${sign('moon')} Night ${state.nights + 1}</button>`
+  return night + travel + cards
 }
 
 /** The bottom bar: tools, or the choices for what is being placed. */
@@ -156,9 +167,9 @@ function bar(state: BaseState, mode: Mode): string {
   const cost = damCost(state)
   const tool = (action: string, picture: string, label: string, on = false, extra = '') =>
     `<button class="tool ${extra}" data-act="${action}" ${action.startsWith('mode') ? `aria-pressed="${on}"` : ''}>${pic(picture)}<span>${label}</span></button>`
-  const toggle = (kind: 'dig' | 'clear', label: string) => tool(`mode:${mode.kind === kind ? 'look' : kind}`, kind, mode.kind === kind ? 'Done' : label, mode.kind === kind)
-  return `<nav>${tool('open:build', 'build', 'Build')}${toggle('dig', 'Canal')}${toggle('clear', 'Clear')}
-    ${tool('open:dam', 'dam', 'Dam', false, cost && canPay(state, cost) ? 'ready' : '')}${tool('open:village', 'beaver-helper-1-1', 'Beavers')}</nav>`
+  const toggle = (kind: 'dig' | 'clear' | 'mine', label: string) => tool(`mode:${mode.kind === kind ? 'look' : kind}`, kind === 'mine' ? 'beaver-miner-1-1' : kind, mode.kind === kind ? 'Done' : label, mode.kind === kind)
+  return `<nav>${state.rock.length ? toggle('mine', 'Mine') : ''}${tool('open:build', 'build', 'Build')}${toggle('dig', 'Canal')}${toggle('clear', 'Clear')}
+    ${tool('open:dam', 'dam', 'Dam', false, cost && canPay(state, cost) ? 'ready' : '')}${tool('open:village', 'beaver-helper-1-1', 'Village')}</nav>`
 }
 
 const actionOf = (target: EventTarget | null): string | null =>

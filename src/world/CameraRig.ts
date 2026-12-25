@@ -78,8 +78,8 @@ export class CameraRig {
   }
 
   /** Point on the ground below a point on the screen. */
-  ground(x: number, y: number): Vector3 | null {
-    return this.aim(x, y).ray.intersectPlane(GROUND, new Vector3())
+  ground(x: number, y: number, height = 0): Vector3 | null {
+    return this.aim(x, y).ray.intersectPlane(height ? new Plane(GROUND.normal, -height) : GROUND, new Vector3())
   }
 
   aim(x: number, y: number): Raycaster {

@@ -1,13 +1,15 @@
 import { sfx, unlockSound } from '../sfx'
-import { advance } from '../sim/advance'
-import { newBase, otterHere, raiseDam, type BaseState } from '../sim/base'
+import { otterHere, raiseDam, type BaseState } from '../sim/base'
 import { assignJob, type Job } from '../sim/beaver'
 import { upgradeBuilding } from '../sim/build'
 import { BUILDINGS, type BuildingKind, type DecorKind } from '../sim/catalog'
-import { GOODS, type Dish, type Friend } from '../sim/goods'
+import { GOODS, type Dish, type Friend, type Good } from '../sim/goods'
 import { collectDish, cook, feed } from '../sim/kitchen'
 import { DAM_LEFT, DAM_RIGHT, DAM_ROW } from '../sim/map'
 import { startRaid } from '../sim/raid'
+import { advanceRealm, all, buildRoad, connections, digTunnel, found, goTo, here, newRealm, put, setFlow, type Outpost, type Realm } from '../sim/realm'
+import { chooseCharm, raiseGuild, staffGuild, type Trade } from '../sim/village'
+import type { PlaceId } from '../sim/lands'
 import { loadGame, saveGame } from '../storage'
 import { Labels } from '../ui/Labels'
 import { MiniMap } from '../ui/MiniMap'
@@ -21,11 +23,15 @@ import type { Mode } from './mode'
 
 const SAVE_EVERY_MS = 5000
 const CONFETTI = [0xd9583f, 0xffd75e, 0x5cb4cc, 0x86a548]
-const freshBase = () => newBase(Date.now(), Math.floor(Math.random() * 2 ** 31))
+const freshStart = () => newRealm(Date.now(), Math.floor(Math.random() * 2 ** 31))
+
+const total = (realm: Realm, good: Good): number => all(realm).reduce((sum, p) => sum + p.stock[good], 0)
 
 /** Connects the rules, the 3D world, the interface and the player's fingers. */
 export class Game {
-  private base: BaseState
+  private realm: Realm
+  /** Places where a night ended while the player was somewhere else. */
+  private readonly unread = new Set<PlaceId>()
   private time = 0
   private readonly world: World
   private readonly tools: Tools
@@ -37,7 +43,7 @@ export class Game {
   constructor(stage: HTMLElement) {
     const now = Date.now()
     const saved = loadGame(now)
-    this.base = saved ? advance(saved, now) : freshBase()
+    this.realm = saved ? advanceRealm(saved, now) : freshStart()
     const view = stage.querySelector<HTMLElement>('#game')!
     this.world = new World(view, this.base)
     this.ui = new Ui(stage, (action) => this.act(action))
@@ -54,10 +60,10 @@ export class Game {
       if (stage.clientWidth > 0 && stage.clientHeight > 0) this.world.resize(stage.clientWidth, stage.clientHeight)
     }).observe(stage)
     stage.addEventListener('pointerdown', unlockSound, { capture: true })
-    setInterval(() => saveGame(this.base), SAVE_EVERY_MS)
+    setInterval(() => saveGame(this.realm), SAVE_EVERY_MS)
     // Phones often close a page without warning, so save as soon as it is hidden.
-    document.addEventListener('visibilitychange', () => document.hidden && saveGame(this.base))
-    window.addEventListener('pagehide', () => saveGame(this.base))
+    document.addEventListener('visibilitychange', () => document.hidden && saveGame(this.realm))
+    window.addEventListener('pagehide', () => saveGame(this.realm))
     let last = performance.now()
     const frame = (at: number) => {
       const seconds = Math.min(0.1, (at - last) / 1000)
@@ -68,16 +74,44 @@ export class Game {
     requestAnimationFrame(frame)
   }
 
+  private get base(): BaseState {
+    return here(this.realm)
+  }
+
   private update(seconds: number): void {
     this.time += seconds
-    const before = this.base
-    this.base = advance(before, Date.now())
-    this.react(before)
+    const before = this.realm
+    this.realm = advanceRealm(before, Date.now())
+    if (before.at === this.realm.at) this.react(here(before))
+    this.watchOthers(before)
     this.controls.update(seconds)
-    this.world.update(this.base, seconds, this.time, this.tools.path, this.tools.ghost())
+    this.world.update(this.base, seconds, this.time, this.tools.path, this.tools.ghost(), connections(this.realm))
     this.labels.update(this.base, (spot) => this.world.rig.screen(spot))
     this.map.update(this.base, this.world.rig.corners(), this.time)
-    this.ui.update(this.base, this.tools.mode, hintFor(this.base, this.tools.mode))
+    this.ui.update(this.realm, this.tools.mode, hintFor(this.realm, this.tools.mode))
+  }
+
+  /** What happens in places that are out of sight. */
+  private watchOthers(before: Realm): void {
+    for (const place of all(this.realm)) {
+      const old = before.places[place.place]
+      if (place.place === this.realm.at || !old) continue
+      if (place.raid && !old.raid) sfx.howl()
+      if (place.report && !old.report) this.unread.add(place.place)
+    }
+    if (!this.realm.fallen || before.fallen) return
+    this.tools.use({ kind: 'look' })
+    this.ui.open('fallen')
+    sfx.no()
+  }
+
+  private travel(realm: Realm): void {
+    if (realm === this.realm) return
+    this.realm = realm
+    saveGame(realm)
+    this.setMode({ kind: 'look' })
+    sfx.splash()
+    if (this.unread.delete(realm.at)) this.ui.open('dawn')
   }
 
   /** Sounds and effects for things that happened by themselves. */
@@ -109,18 +143,21 @@ export class Game {
     }
   }
 
-  private welcome(saved: BaseState, now: number): void {
+  private welcome(saved: Realm, now: number): void {
     if (otterHere(this.base) && !this.base.otterMet) return this.ui.open('hello')
-    if (now - saved.updatedAt < 60_000) return
-    const more = GOODS.map((g) => [this.base.stock[g] - saved.stock[g], GOOD_NAMES[g].toLowerCase()] as const).filter(([n]) => n > 0).map(([n, name]) => `${n} ${name}`)
+    if (now - saved.places.valley.updatedAt < 60_000) return
+    const more = GOODS.map((g) => [total(this.realm, g) - total(saved, g), GOOD_NAMES[g].toLowerCase()] as const).filter(([n]) => n > 0).map(([n, name]) => `${n} ${name}`)
     const text = more.length > 1 ? `${more.slice(0, -1).join(', ')} and ${more[more.length - 1]!}` : more[0]
-    this.ui.open('welcome', text ? `While you were away, your beavers and canals brought in ${text}.` : 'Everything is just as you left it.')
+    this.ui.open('welcome', text ? `While you were away, your animals and canals brought in ${text}.` : 'Everything is just as you left it.')
   }
 
   /** Apply a player action. Returns false when nothing changed. */
   private change(next: BaseState): boolean {
-    if (next === this.base) return false
-    this.base = next
+    return next !== this.realm.places[next.place] && this.changeAll(put(this.realm, next))
+  }
+  private changeAll(next: Realm): boolean {
+    if (next === this.realm) return false
+    this.realm = next
     saveGame(next)
     return true
   }
@@ -134,7 +171,7 @@ export class Game {
     const [name, detail = '', extra] = action.split(':')
     const id = Number(detail)
     switch (name) {
-      case 'mode': return this.setMode({ kind: detail as 'look' | 'dig' | 'clear' })
+      case 'mode': return this.setMode({ kind: detail as 'look' | 'dig' | 'clear' | 'mine' })
       case 'decor': return this.setMode({ kind: 'decor', decor: detail as DecorKind })
       case 'place': return this.setMode({ kind: 'place', building: detail as BuildingKind, at: this.tools.freeSpot(detail as BuildingKind), moving: null })
       case 'move': {
@@ -150,6 +187,31 @@ export class Game {
           this.world.animals.cheer(id, this.time)
         }
         return
+      case 'staff':
+        if (this.change(staffGuild(this.base, detail as Trade, extra === '1' ? 1 : -1))) sfx.good()
+        return
+      case 'teach':
+        if (this.change(raiseGuild(this.base, detail as Trade))) sfx.great()
+        return
+      case 'charm':
+        this.done(chooseCharm(this.base, detail), sfx.great)
+        return this.world.animals.cheer('all', this.time)
+      case 'go': return this.travel(goTo(this.realm, detail as PlaceId))
+      case 'found': return this.travel(goTo(found(this.realm, detail as Outpost, Date.now()), detail as PlaceId))
+      case 'tunnel':
+        if (this.changeAll(digTunnel(this.realm, detail as Outpost))) sfx.great()
+        return
+      case 'road':
+        if (this.changeAll(buildRoad(this.realm))) sfx.great()
+        return
+      case 'flow': {
+        const outpost = this.realm.places[detail as Outpost]
+        if (outpost) this.change(setFlow(outpost, extra as Good))
+        return
+      }
+      case 'mourn':
+        this.changeAll({ ...this.realm, fallen: null })
+        return this.ui.dismiss()
       case 'raid':
         if (!this.change(startRaid(this.base))) return
         this.setMode({ kind: 'look' })
@@ -162,13 +224,15 @@ export class Game {
         return
       case 'collect': return this.collect()
       case 'feed':
-        this.done(feed(this.base, detail as Friend), sfx.great)
+        this.done(feed(this.realm.places.valley, detail as Friend), sfx.great)
         return this.world.animals.cheer(detail === 'otter' ? 'otter' : 'all', this.time)
       case 'greet':
         this.done({ ...this.base, otterMet: true }, sfx.great)
         return this.world.animals.cheer('otter', this.time)
       case 'reset':
-        this.change(freshBase())
+        this.unread.clear()
+        this.changeAll(freshStart())
+        this.world.enter(this.base)
         return this.setMode({ kind: 'look' })
     }
   }
@@ -212,7 +276,7 @@ export class Game {
       this.ui.open(animal.id === 'otter' ? 'otter' : `beaver:${animal.id}`)
       return
     }
-    const building = this.world.buildingAt(this.base, at.x, at.y) 
+    const building = this.world.buildingAt(this.base, at.x, at.y)
     if (building) {
       sfx.tap()
       this.world.village.nudge(building.id)
@@ -221,6 +285,11 @@ export class Game {
       return
     }
     const p = this.world.rig.ground(at.x, at.y)
+    const mouth = p && this.world.portals.at(p.x, p.z)
+    if (mouth) {
+      sfx.tap()
+      return this.ui.open(`link:${mouth}`)
+    }
     if (p && p.x > DAM_LEFT && p.x < DAM_RIGHT + 1 && p.z > DAM_ROW - 2 && p.z < DAM_ROW + 1) {
       sfx.tap()
       this.ui.open('dam')

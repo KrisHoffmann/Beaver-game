@@ -1,14 +1,15 @@
 import { BoxGeometry, Mesh, MeshLambertMaterial } from 'three'
 import type { BaseState } from '../sim/base'
 import { DAM_LEFT, DAM_RIGHT, DAM_ROW } from '../sim/map'
+import { LOOKS } from './looks'
 import { WALL_HEIGHT } from './DamWall'
 
 const time = { value: 0 }
 export const flowTime = (seconds: number): void => void (time.value = seconds)
 
 /** Blocky water. Light patches drift along `flow`, so a canal shows its direction. */
-export function waterMaterial(flowing: boolean): MeshLambertMaterial {
-  const material = new MeshLambertMaterial({ color: flowing ? 0x3f8fa3 : 0x2b6d85 })
+export function waterMaterial(flowing: boolean, colour = 0x3f8fa3): MeshLambertMaterial {
+  const material = new MeshLambertMaterial({ color: colour })
   material.onBeforeCompile = (shader) => {
     shader.uniforms.time = time
     shader.vertexShader = shader.vertexShader
@@ -42,7 +43,7 @@ export class Lake {
 
   constructor(state: BaseState) {
     const [left, right] = [DAM_LEFT - 3, DAM_RIGHT + 4]
-    this.mesh = new Mesh(new BoxGeometry(right - left, 0.1, DAM_ROW + 6.2), waterMaterial(false))
+    this.mesh = new Mesh(new BoxGeometry(right - left, 0.1, DAM_ROW + 6.2), waterMaterial(false, LOOKS[state.place].lake))
     this.mesh.position.set((left + right) / 2, 0, (DAM_ROW - 5.8) / 2)
     this.mesh.receiveShadow = true
     this.level = lakeHeight(state.damLevel)

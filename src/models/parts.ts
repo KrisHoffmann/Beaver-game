@@ -57,3 +57,9 @@ export function logPile(v: Vox, x: number, y: number, z: number, length = 6): vo
 export function banner(v: Vox, x: number, y: number, z: number, h: number, colour: number): void {
   v.box(x, y, z, 1, h, 1, C.bark).box(x + 1, y + h - 5, z, 4, 4, 1, colour, 0.05).box(x + 1, y + h - 4, z, 4, 1, 1, C.gold, 0.03)
 }
+
+/** Roof colours, light and dark. */
+export const THATCH: [number, number] = [C.thatch, C.thatchDark]
+export const RED: [number, number] = [C.roof, C.roofDark]
+export const TEAL: [number, number] = [C.teal, 0x335b58]
+export const SLATE: [number, number] = [C.slate, C.slateDark]

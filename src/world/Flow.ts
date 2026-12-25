@@ -29,7 +29,7 @@ export class Flow {
   }
 
   update(state: BaseState, time: number): void {
-    const counts: Record<RawGood, number> = { log: 0, plank: 0, fish: 0, berry: 0 }
+    const counts: Record<RawGood, number> = { log: 0, plank: 0, fish: 0, berry: 0, clam: 0 }
     state.canals.forEach((canal, i) => {
       if (!canal?.item || counts[canal.item.kind] >= MOST) return
       const { kind, progress, from } = canal.item

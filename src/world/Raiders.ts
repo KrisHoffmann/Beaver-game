@@ -1,5 +1,5 @@
 import { Group, Mesh, type BufferGeometry } from 'three'
-import { foxParts, type FoxParts } from '../models/animals'
+import { raiderParts, type FoxParts } from '../models/raiders'
 import { goodModel } from '../models/nature'
 import { sfx } from '../sfx'
 import type { BaseState } from '../sim/base'
@@ -12,7 +12,7 @@ import { blocks } from './view'
 const UNIT = 0.065
 type PartName = keyof FoxParts
 const PARTS: PartName[] = ['body', 'head', 'tail', 'legs', 'legsBack']
-const TOWER_TOP = [2, 2.3, 2.6]
+const TOWER_TOP = [2, 2.3, 2.6, 2.9]
 
 interface Figure {
   group: Group
@@ -50,7 +50,7 @@ export class Raiders {
 
   private fox(state: BaseState, fox: Fox, seconds: number, time: number): void {
     let f = this.figures.get(fox.id)
-    if (!f) this.figures.set(fox.id, (f = this.make(fox)))
+    if (!f) this.figures.set(fox.id, (f = this.make(state, fox)))
     if (fox.health < f.fox.health) this.particles.burst(f.group.position.x, 0.5, f.group.position.z, [0xfff3c4, 0xc2632b], 7, 1.8, 0.08)
     f.fox = fox
     const p = f.group.position
@@ -85,9 +85,9 @@ export class Raiders {
     }
   }
 
-  private make(fox: Fox): Figure {
+  private make(state: BaseState, fox: Fox): Figure {
     const look = fox.chief ? 'chief' : 'fox'
-    const model = foxParts(fox.chief)
+    const model = raiderParts(state.place, fox.chief)
     if (!this.shapes.has(look)) this.shapes.set(look, Object.fromEntries(PARTS.map((n) => [n, model[n].vox.mesh(UNIT, true)])) as Record<PartName, BufferGeometry>)
     const group = new Group()
     const add = (shape?: BufferGeometry): Mesh => {
@@ -106,7 +106,7 @@ export class Raiders {
     const load = add()
     load.position.set(0, 0.62, -0.05)
     group.position.set(fox.x + 0.5, 0, fox.y + 0.5)
-    group.scale.setScalar(fox.chief ? 1.7 : 1)
+    group.scale.setScalar((fox.chief ? 1.7 : 1) * (state.place === 'snow' ? 1.2 : 1))
     this.group.add(group)
     return { group, parts, load, fox, stride: 0 }
   }

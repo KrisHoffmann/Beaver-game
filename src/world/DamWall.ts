@@ -4,6 +4,7 @@ import { stoneWalls } from '../models/parts'
 import { Vox, noise } from '../models/voxel'
 import type { BaseState } from '../sim/base'
 import { DAM_LEFT, DAM_RIGHT, DAM_ROW } from '../sim/map'
+import { LOOKS, type Look } from './looks'
 import type { Particles } from './Particles'
 import { BLOCK, blocks } from './view'
 
@@ -27,7 +28,7 @@ export class DamWall {
     if (state.damLevel !== this.level) {
       this.group.remove(this.mesh)
       this.mesh.geometry.dispose()
-      this.mesh = new Mesh(damModel(state.damLevel).mesh(BLOCK), blocks)
+      this.mesh = new Mesh(damModel(state.damLevel, LOOKS[state.place]).mesh(BLOCK), blocks)
       this.mesh.castShadow = this.mesh.receiveShadow = true
       this.group.add(this.mesh)
       this.bounce = this.level ? 1 : 0
@@ -47,7 +48,7 @@ export class DamWall {
   }
 }
 
-function damModel(level: number): Vox {
+function damModel(level: number, { trunks, crest }: Look): Vox {
   const v = new Vox()
   const height = Math.round(WALL_HEIGHT[level - 1]! * 10)
   for (let row = 0; row * 3 < height; row++) {
@@ -55,7 +56,7 @@ function damModel(level: number): Vox {
     const front = 8 - Math.floor((row * 3) / Math.max(1, height / 3))
     for (let x = 0, i = 0; x < LENGTH; i++) {
       const length = Math.min(LENGTH - x, 14 + Math.floor(noise(i, row, 5) * 16))
-      const tone = [C.wood, 0x7a5232, 0x936743, 0x6b4a2f][Math.floor(noise(i, row, 9) * 4)]!
+      const tone = trunks[Math.floor(noise(i, row, 9) * 4)]!
       const depth = front + (noise(i, row, 2) > 0.6 ? 1 : 0)
       v.box(x, row * 3, 1, length, 3, depth, tone, 0.07).cut(x, row * 3 + 2, depth, length, 1, 1)
       v.box(x, row * 3, depth, 1, 2, 1, C.pale)
@@ -64,7 +65,7 @@ function damModel(level: number): Vox {
   }
   // Mud and grass on top, stones at the foot
   for (let x = 0; x < LENGTH; x++) {
-    v.box(x, height, 1, 1, 1, 6, noise(x, 1) > 0.45 ? C.moss : C.dirt, 0.08)
+    v.box(x, height, 1, 1, 1, 6, noise(x, 1) > 0.45 ? crest[0] : crest[1], 0.08)
     if (noise(x, 7) > 0.82) v.box(x, 0, 9, 2, 1 + Math.floor(noise(x, 8) * 2), 1, C.stone)
   }
   const step = level === 1 ? 50 : level === 2 ? 40 : 25

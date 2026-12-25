@@ -1,5 +1,6 @@
 import { BufferGeometry, Group, Mesh } from 'three'
-import { buildingModel, decorModel, sawBlade } from '../models/buildings'
+import { buildingModel, sawBlade } from '../models/buildings'
+import { decorModel } from '../models/decor'
 import { goodModel } from '../models/nature'
 import { C } from '../models/palette'
 import { Vox } from '../models/voxel'
@@ -31,7 +32,8 @@ function linksOf(state: BaseState, index: number): number {
 
 /** Where smoke leaves the chimney, in blocks, per building and level. */
 const CHIMNEYS: Partial<Record<BuildingKind, ([number, number, number] | null)[]>> = {
-  lodge: [null, null, [5.5, 19, 6.5], [4.5, 24, 5.5], [4.5, 24, 5.5]],
+  lodge: [null, null, [5.5, 19, 6.5], [4.5, 24, 5.5], [4.5, 24, 5.5], [4.5, 24, 5.5]],
+  guild: [[16.5, 19, 4.5], [16.5, 20, 4.5], [16.5, 21, 4.5]],
   kitchen: [[14.5, 19, 4.5], [14.5, 19, 4.5], [14.5, 19, 4.5]],
   sawmill: [null, null, [16.5, 21, 4.5]],
 }
@@ -101,9 +103,10 @@ export class Village {
         if (Math.random() < seconds * 7) this.particles.burst(b.x + 1.1, 0.6, b.y + 1.25, [C.pale, C.plank], 1, 1.1, 0.07)
       }
     }
+    if (b.site?.repair && Math.random() < seconds * 4) this.particles.smoke(b.x + 0.5 + Math.random(), 1, b.y + 1, 0x3a3532)
     const chimney = CHIMNEYS[b.kind]?.[b.level - 1]
     const lit = b.kind === 'kitchen' ? state.kitchen.cooking !== null : true
-    if (chimney && lit && group.visible && Math.random() < seconds * (b.kind === 'kitchen' ? 5 : 1.6)) {
+    if (chimney && lit && group.visible && !b.site?.repair && Math.random() < seconds * (b.kind === 'kitchen' ? 5 : 1.6)) {
       this.particles.smoke(b.x + chimney[0] * BLOCK, chimney[1] * BLOCK, b.y + chimney[2] * BLOCK)
     }
   }

@@ -3,37 +3,48 @@ import { canPay, damCost, otterHere, type BaseState } from '../sim/base'
 import { countOf, upgradeCost } from '../sim/build'
 import { BUILDINGS, type BuildingKind } from '../sim/catalog'
 import { hasKitchen } from '../sim/kitchen'
+import { LANDS } from '../sim/lands'
+import { COLS, DIRS, neighbour, sameTile, tileAt, tileIndex } from '../sim/map'
 import { foxesKnow } from '../sim/raid'
+import { all, foundCost, here, type Realm } from '../sim/realm'
 import { missing } from '../sim/status'
 import type { Mode } from '../game/mode'
-import { DECOR_WORDS } from './words'
+import { DECOR_WORDS, PLACE_WORDS } from './words'
 
 export interface Hint {
-  who: 'beaver-helper-1-1' | 'otter'
+  who: 'beaver-helper-1-1' | 'otter' | 'walrus'
   text: string
 }
 
 /** One line of guidance for whatever the player can best do next. */
-export function hintFor(state: BaseState, mode: Mode): Hint {
+export function hintFor(realm: Realm, mode: Mode): Hint {
+  const state = here(realm)
   const beaver = (text: string): Hint => ({ who: 'beaver-helper-1-1', text })
   const otter = (text: string): Hint => ({ who: 'otter', text })
   switch (mode.kind) {
     case 'dig': return beaver('Drag from one building to the next. Use two fingers to look around.')
     case 'clear': return beaver('Drag over canals and decoration to clear them. Tap a tree to remove it for good.')
+    case 'mine': return beaver(cutOff(state) ? 'We can’t reach that rock yet. Mark a way there from the open floor.' : 'Drag over rock to mark it, starting at the open floor. Miners and helpers dig it away.')
     case 'place': return beaver('Drag it to a good spot. Machines need green, watered land.')
     case 'decor': return beaver(`${DECOR_WORDS[mode.decor].name}: tap or drag. ${DECOR_WORDS[mode.decor].about}`)
   }
+  const raiders = PLACE_WORDS[state.place].raiders
   if (state.raid) {
     const { foxes, waiting } = state.raid
     if (foxes.some((f) => f.phase === 'steal')) return beaver('They’re in the barn!')
-    return beaver(foxes.length || !waiting ? 'Foxes! Stop them before they reach the barn.' : 'Shh… something moves in the forest.')
+    return beaver(foxes.length || !waiting ? `${raiders}! Stop them before they reach the barn.` : 'Shh… something moves in the dark.')
   }
+  const attacked = all(realm).find((p) => p.raid)
+  if (attacked) return beaver(`${PLACE_WORDS[attacked.place].raiders} attack the ${PLACE_WORDS[attacked.place].name.toLowerCase()}! Tap World to help.`)
+  if (state.shared.offer) return beaver('We beat a chief! Tap Charm and choose a card.')
   if (state.leaks.length > 0) return beaver('A leak in the dam! Helpers and builders fix it.')
   const has = (kind: BuildingKind) => countOf(state, kind) > 0
   const lacks = (kind: BuildingKind, side: 'in' | 'out') => state.buildings.some((b) => b.kind === kind && missing(state, b) === side)
   const affordable = (kind: BuildingKind) => canPay(state, BUILDINGS[kind].costs[0]!)
   const later = (kind: BuildingKind, ready: string, wait: string) => beaver(affordable(kind) ? ready : wait)
 
+  if (state.place !== 'valley') return outpostHint(state, beaver)
+  if (state.buildings.some((b) => b.site?.repair)) return beaver('The raiders broke something. Helpers and builders are fixing it.')
   if (!has('sawmill')) return later('sawmill', 'We need planks! Tap Build and place a sawmill.', 'I’m chopping wood for a sawmill.')
   if (!has('nursery')) return later('nursery', 'Place a tree nursery near the sawmill. It grows logs for us.', 'A few more logs and we can plant a tree nursery.')
   if (state.buildings.some((b) => b.site && b.level === 0)) return beaver('Hammer time! We’re building.')
@@ -62,8 +73,31 @@ export function hintFor(state: BaseState, mode: Mode): Hint {
     if (canPay(state, BALANCE.recipes.pie.needs)) return otter('Fish and berries, all there! Tap the kitchen.')
     return otter('A fish pie needs 3 fish and 3 berries.')
   }
-  if (stock.jam > 0 && hearts.village < BALANCE.maxHearts) return beaver('Berry jam! Share it with the village: tap Beavers.')
+  if (!realm.places.cave && canPay(state, foundCost('cave'))) return beaver('I found a cave! Tap World to start an outpost there.')
+  if (stock.stew > 0 && hearts.walrus < BALANCE.maxHearts) return beaver('Clam stew! Visit Wally in the snow and share it.')
+  if (!has('guild')) return later('guild', 'We could build a guild hall and train whole guilds.', 'A guild hall would teach whole guilds at once. It needs planks and stone.')
+  if (realm.places.cave?.link && !realm.places.snow && canPay(state, foundCost('snow'))) return beaver('Ready for the snow? Yaks and polar bears live there. Tap World.')
+  if (stock.jam > 0 && hearts.village < BALANCE.maxHearts) return beaver('Berry jam! Share it with the village: tap Village.')
   if (countOf(state, 'lodge') === 1) return beaver('There is room for a second lodge now.')
   if (family && canPay(state, family) && !lodge.site) return beaver('Our lodge can grow again!')
   return beaver(cost ? 'Lovely work. Keep the goods floating!' : 'What a valley! Make it as pretty as you like.')
+}
+
+/** Marked rock that nobody can walk up to. */
+const cutOff = (state: BaseState): boolean =>
+  state.rock.includes(2) && !state.rock.some((r, i) => r === 2 && DIRS.some((d) => {
+    const next = neighbour(tileAt(i), d)
+    return state.rock[tileIndex(next)] === 0 && next.x >= 0 && next.x < COLS && !LANDS[state.place].deposits.some((o) => sameTile(o, next))
+  }))
+
+function outpostHint(state: BaseState, say: (text: string) => Hint): Hint {
+  const guarded = state.beavers.some((b) => b.job === 'guard') || countOf(state, 'tower') > 0
+  if (!state.link) return say('Tap World and connect us to the valley, so goods can travel.')
+  if (state.place === 'cave' && !state.rock.includes(2) && state.rock.filter((r) => r === 0).length < 420) return say('Tap Mine and drag a tunnel to the ore you see in the rock.')
+  if (!guarded) return say(`${PLACE_WORDS[state.place].raiders} will come. Build a watchtower or train a guard.`)
+  if (state.place === 'snow' && state.buildings.some((b) => missing(state, b) === 'out')) return { who: 'walrus', text: 'I dive for clams! Dig a canal from my rock to the barn.' }
+  if (state.place === 'cave' && !countOf(state, 'burrow')) return say('Moles love it here. Build a burrow for them.')
+  if (state.place === 'snow' && !countOf(state, 'stable')) return say('Yaks would live here if they had a stable.')
+  if (state.place === 'snow' && !countOf(state, 'den')) return say('A den would bring polar bears. Nobody guards better.')
+  return say(state.stock.plank < 10 ? 'Send us planks through the tunnel: tap World, then choose goods.' : 'All is well here. Keep the ore moving!')
 }

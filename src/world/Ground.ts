@@ -1,8 +1,11 @@
 import { BufferAttribute, BufferGeometry, Group, Mesh, MeshLambertMaterial } from 'three'
 import { noise } from '../models/voxel'
 import { hasWater, machineOn, type BaseState } from '../sim/base'
-import { COLS, DIRS, ROWS, neighbour, opposite, tileIndex, type Dir, type Tile } from '../sim/map'
-import { CELLS, DEPTH, MARGIN, WIDTH, landHeight, hills } from './land'
+import { COLS, DAM_ROW, DIRS, ROWS, neighbour, opposite, tileIndex, type Dir, type Tile } from '../sim/map'
+import { CELLS, DEPTH, MARGIN, ROCK_HEIGHT, WIDTH, landHeight, hills } from './land'
+import type { Ore } from '../sim/goods'
+import { veinAt } from '../sim/lands'
+import { LOOKS, type Look } from './looks'
 import { FLOOR_Y, WATER_Y, linear } from './view'
 import { waterMaterial } from './water'
 
@@ -10,10 +13,8 @@ const CHUNK = 8
 const ACROSS = Math.ceil((COLS + 2 * MARGIN) / CHUNK)
 const DOWN = Math.ceil((ROWS + 2 * MARGIN) / CHUNK)
 
-const LUSH = [0x5a7236, 0x627b39, 0x6a833d, 0x748c44].map(linear)
-const DRY = [0x9a8a4c, 0xa39252, 0xab9a5a, 0xb3a263].map(linear)
-const SOIL = [0x7b5a3a, 0x6d4f33, 0x85633f].map(linear)
-const ROCK = [0x7d7a74, 0x6f6c67, 0x8b877f].map(linear)
+const MARKED = [0x9a8048, 0xa88d52, 0x8d7440].map(linear)
+const VEINS: Record<Ore, readonly number[] | null> = { stone: null, iron: linear(0xc07a52), gold: linear(0xf0b838), crystal: linear(0x7fdce4) }
 const FLOW_X = [0, 1, 0, -1]
 const FLOW_Z = [-1, 0, 1, 0]
 
@@ -28,9 +29,11 @@ export class Ground {
   private readonly land: Mesh[] = []
   private readonly water: Mesh[] = []
   private reach = ''
+  private readonly style: Look
 
   constructor(state: BaseState) {
-    for (let z = 0; z < DEPTH; z++) for (let x = 0; x < WIDTH; x++) this.heights[z * WIDTH + x] = landHeight((x + 0.5) / CELLS - MARGIN, (z + 0.5) / CELLS - MARGIN)
+    this.style = LOOKS[state.place]
+    for (let z = 0; z < DEPTH; z++) for (let x = 0; x < WIDTH; x++) this.heights[z * WIDTH + x] = landHeight((x + 0.5) / CELLS - MARGIN, (z + 0.5) / CELLS - MARGIN, state.place)
     const landMaterial = new MeshLambertMaterial({ vertexColors: true })
     const waterLook = waterMaterial(true)
     for (let i = 0; i < ACROSS * DOWN; i++) {
@@ -42,6 +45,10 @@ export class Ground {
     }
     this.look(state)
     this.rebuild(state, Infinity)
+  }
+
+  dispose(): void {
+    for (const mesh of [...this.land, ...this.water]) mesh.geometry.dispose()
   }
 
   /** Rebuilds a few pieces per frame at most, so a rising lake does not make the game stutter. */
@@ -64,10 +71,12 @@ export class Ground {
           this.wet[i] = wet
         }
         const canal = state.canals[i]
-        const look = canal ? `${canal.dir}:${openSides(state, tile).join('')}` : ''
+        const rock = state.rock[i] ?? 0
+        const look = canal ? `${canal.dir}:${openSides(state, tile).join('')}` : rock ? `rock${rock}${isSeen(state, tile) ? 's' : ''}` : ''
         if (look === this.looks[i]) continue
         this.looks[i] = look
-        this.dig(tile, canal ? openSides(state, tile) : null)
+        if (rock) this.raise(tile)
+        else this.dig(tile, canal ? openSides(state, tile) : null)
         this.touch(tile)
       }
     }
@@ -88,6 +97,13 @@ export class Ground {
     }
   }
 
+  private raise({ x, y }: Tile): void {
+    for (let cz = 0; cz < CELLS; cz++) for (let cx = 0; cx < CELLS; cx++) {
+      const [gx, gz] = [(x + MARGIN) * CELLS + cx, (y + MARGIN) * CELLS + cz]
+      this.heights[gz * WIDTH + gx] = ROCK_HEIGHT + (noise(gx, gz, 4) > 0.7 ? 0.2 : 0)
+    }
+  }
+
   private rebuild(state: BaseState, most: number): void {
     for (const chunk of [...this.dirty].slice(0, most)) {
       this.dirty.delete(chunk)
@@ -100,6 +116,7 @@ export class Ground {
   }
 
   private build(state: BaseState, chunk: number): void {
+    const { wet: LUSH, dry: DRY, soil: SOIL, rock: ROCK, hill: HILL } = this.style
     const land = new Quads()
     const water = new Quads()
     const flow: number[] = []
@@ -111,12 +128,14 @@ export class Ground {
         const [wx, wz] = [x * size - MARGIN, z * size - MARGIN]
         const tile = { x: Math.floor(wx + 0.01), y: Math.floor(wz + 0.01) }
         const onMap = tile.x >= 0 && tile.x < COLS && tile.y >= 0 && tile.y < ROWS
-        const wet = h > 1 || (onMap ? this.wet[tileIndex(tile)] === 1 : hasWater(state, tile))
+        const solid = onMap ? (state.rock[tileIndex(tile)] ?? 0) : 0
+        const wet = !solid && (h > 1 || (onMap ? this.wet[tileIndex(tile)] === 1 : hasWater(state, tile)))
         const dug = h < 0
         const patch = Math.min(3, Math.floor(hills(x * 0.11, z * 0.11) * 2.6 + noise(x, z, 3) * 1.7))
         // A faint chessboard helps to judge distances when building.
         const board = onMap && (tile.x + tile.y) % 2 ? 0.965 : 1
-        const top = dug ? SOIL[Math.floor(noise(x, z) * 3)]! : (wet ? LUSH : DRY)[patch]!
+        const vein = solid && isSeen(state, tile) && noise(x, z, 6) > 0.55 ? VEINS[veinAt(tile)] : null
+        const top = vein ?? (solid === 2 ? MARKED[Math.floor(noise(x, z) * 3)]! : solid ? ROCK[Math.floor(noise(x, z) * 3)]! : dug ? SOIL[Math.floor(noise(x, z) * 3)]! : (h > 0.3 ? HILL : wet ? LUSH : DRY)[patch]!)
         // Corners next to higher ground are darker.
         const corner = (dx: number, dz: number): number => {
           const higher = [this.at(x + dx, z), this.at(x, z + dz), this.at(x + dx, z + dz)].filter((n) => n > h + 0.01).length
@@ -140,6 +159,7 @@ export class Ground {
 
   /** Walls down to lower neighbours, with a rim of grass on top. The side facing away is never seen. */
   private sides(land: Quads, x: number, z: number, h: number, wx: number, wz: number, wet: boolean): void {
+    const { wet: LUSH, dry: DRY, soil: SOIL, rock: ROCK, hill: HILL } = this.style
     const size = 1 / CELLS
     for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1]] as const) {
       const low = this.at(x + dx, z + dz)
@@ -148,15 +168,22 @@ export class Ground {
       const wall = (from: number, to: number, colour: readonly number[], light = 1) =>
         land.add([x0, from, z0, x1, from, z1, x1, to, z1, x0, to, z0], [dx, 0, dz], colour, [light * 0.86, light * 0.86, light, light])
       const rim = Math.max(low, h - (h > 0.3 ? 0.2 : 0.07))
-      wall(rim, h, (wet ? LUSH : DRY)[0]!, 0.9)
+      wall(rim, h, (h > 0.3 ? HILL : wet ? LUSH : DRY)[0]!, 0.9)
       for (let to = rim, i = 0; to > low + 0.01; i++) {
         const from = Math.max(low, to - 0.4)
-        wall(from, to, (h > 1.5 ? ROCK : SOIL)[Math.floor(noise(Math.floor(x / 2), z + i * 7, i) * 3)]!)
+        wall(from, to, (h > 1.1 ? ROCK : SOIL)[Math.floor(noise(Math.floor(x / 2), z + i * 7, i) * 3)]!)
         to = from
       }
     }
   }
 }
+
+/** Rock that borders on open floor shows what it holds. */
+const isSeen = (state: BaseState, tile: Tile): boolean =>
+  DIRS.some((d) => {
+    const next = neighbour(tile, d)
+    return next.x >= 0 && next.x < COLS && next.y > DAM_ROW && next.y < ROWS && state.rock[tileIndex(next)] === 0
+  })
 
 /** Sides of a canal tile where water or goods pass. */
 export function openSides(state: BaseState, tile: Tile): Dir[] {

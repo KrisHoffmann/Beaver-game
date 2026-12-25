@@ -1,4 +1,4 @@
-import { Group, Mesh, type BufferGeometry } from 'three'
+import { Group, Mesh, Object3D, type BufferGeometry } from 'three'
 import { beaverParts, otterModel, type BeaverParts } from '../models/animals'
 import { goodModel } from '../models/nature'
 import { otterHere, type BaseState } from '../sim/base'
@@ -7,6 +7,7 @@ import type { Good } from '../sim/goods'
 import { DAM_ROW, tileIndex } from '../sim/map'
 import type { Nature, Window } from './Nature'
 import type { Particles } from './Particles'
+import { Crowd } from './Crowd'
 import { blocks, calm } from './view'
 import { sfx } from '../sfx'
 
@@ -16,19 +17,24 @@ const PARTS: PartName[] = ['body', 'head', 'tail', 'armLeft', 'armRight', 'legLe
 
 const outfits = new Map<string, Record<PartName, { shape: BufferGeometry; joint: [number, number, number] }>>()
 function outfit(b: Beaver) {
-  const key = `${b.grown ? b.job : 'baby'}${b.tier}`
+  const key = `${b.species}${b.grown ? b.job : 'baby'}${b.tier}`
   if (!outfits.has(key)) {
-    const parts = beaverParts(b.job, b.tier, b.grown)
+    const parts = beaverParts(b.job, b.tier, b.grown, b.species)
     outfits.set(key, Object.fromEntries(PARTS.map((n) => [n, { shape: parts[n].vox.mesh(UNIT, true), joint: parts[n].joint }])) as never)
   }
   return { key, parts: outfits.get(key)! }
 }
 
+const SIZES = { beaver: 1, mole: 0.86, yak: 1.18, bear: 1.3 }
+
 interface Figure {
+  /** Never drawn itself: only gives the parts their place. */
   group: Group
-  parts: Record<PartName, Mesh>
+  parts: Record<PartName, Object3D>
+  shapes: Record<PartName, BufferGeometry> | null
   look: string
-  load: Mesh
+  load: Object3D
+  loadShape: BufferGeometry | null
   heading: number
   stride: number
   size: number
@@ -40,6 +46,7 @@ interface Figure {
 export class Animals {
   readonly group = new Group()
   private readonly figures = new Map<number, Figure>()
+  private readonly crowd = new Crowd()
   private readonly loads = new Map<Good, BufferGeometry>()
   private readonly otter = new Mesh(otterModel().mesh(0.075, true), blocks)
   private otterCheer = -9
@@ -50,7 +57,7 @@ export class Animals {
 
   constructor(state: BaseState, private readonly particles: Particles, private readonly nature: Nature) {
     this.otter.castShadow = true
-    this.group.add(this.otter)
+    this.group.add(this.otter, this.crowd.group)
     if (state.otterMet) this.arrival = 1
   }
 
@@ -67,12 +74,16 @@ export class Animals {
 
   update(state: BaseState, seconds: number, time: number, lake: number): void {
     const alive = new Set(state.beavers.map((b) => b.id))
-    for (const [id, { group }] of this.figures) {
-      if (alive.has(id)) continue
-      this.group.remove(group)
-      this.figures.delete(id)
+    for (const id of this.figures.keys()) if (!alive.has(id)) this.figures.delete(id)
+    this.crowd.begin()
+    for (const b of state.beavers) {
+      this.beaver(state, b, seconds, time)
+      const f = this.figures.get(b.id)!
+      f.group.updateMatrixWorld()
+      for (const name of PARTS) this.crowd.add(f.shapes![name], f.parts[name].matrixWorld)
+      if (f.loadShape) this.crowd.add(f.loadShape, f.load.matrixWorld)
     }
-    for (const b of state.beavers) this.beaver(state, b, seconds, time)
+    this.crowd.end()
     this.updateOtter(state, seconds, time, lake)
   }
 
@@ -82,13 +93,12 @@ export class Animals {
     if (!f) {
       f = this.make(b)
       this.figures.set(b.id, f)
-      this.group.add(f.group)
     }
     if (f.look !== key) {
       if (f.look) this.particles.burst(f.group.position.x, 0.6, f.group.position.z, [0xffd75e, 0xfff3c4, 0xc99a3c], 22, 2.4)
       f.look = key
+      f.shapes = Object.fromEntries(PARTS.map((name) => [name, parts[name].shape])) as Record<PartName, BufferGeometry>
       for (const name of PARTS) {
-        f.parts[name].geometry = parts[name].shape
         f.parts[name].position.set(...parts[name].joint).multiplyScalar(UNIT)
       }
     }
@@ -114,7 +124,7 @@ export class Animals {
     f.group.rotation.y += turn * Math.min(1, seconds * 11)
 
     f.stride = walking ? f.stride + seconds * (b.grown ? 11 : 14) : 0
-    f.size += ((b.grown ? 0.94 + b.tier * 0.07 : 0.6) - f.size) * Math.min(1, seconds * 2)
+    f.size += ((b.grown ? (0.94 + b.tier * 0.07) * SIZES[b.species] : 0.6 * SIZES[b.species]) - f.size) * Math.min(1, seconds * 2)
     f.group.scale.setScalar(f.size)
     const swing = Math.sin(f.stride) * 0.75
     const { body, head, tail, armLeft, armRight, legLeft, legRight } = f.parts
@@ -138,9 +148,8 @@ export class Animals {
       // Fighting or dizzy
     } else if (task && task.kind !== 'stroll' && task.kind !== 'store' && task.kind !== 'fetch') this.work(b, f, facing, time)
 
-    f.load.visible = b.carry !== null && !cheering
+    f.loadShape = b.carry && !cheering ? this.load(b.carry.good) : null
     if (b.carry) {
-      f.load.geometry = this.load(b.carry.good)
       armLeft.rotation.x = armRight.rotation.x = -1.35
     }
   }
@@ -183,7 +192,9 @@ export class Animals {
       this.nature.shake(b.task.at.x, b.task.at.y, time)
       this.particles.burst(x, 0.4, z, [0xd2b07c, 0x8a5f3b, 0x698c38], 5)
       if (heard) sfx.chop()
-    } else if (b.task?.kind === 'mine') {
+    } else if (b.task?.kind === 'pick') {
+      this.particles.burst(x, 0.3, z, [0xa98ad8, 0x7fae4a], 3, 1.2)
+    } else if (b.task?.kind === 'mine' || b.task?.kind === 'dig') {
       this.particles.burst(x, 0.45, z, [0xaaa69d, 0x6a6863, 0xffe6a0], 5)
       if (heard) sfx.pick()
     } else {
@@ -199,17 +210,16 @@ export class Animals {
 
   private make(b: Beaver): Figure {
     const group = new Group()
-    const add = (): Mesh => {
-      const mesh = new Mesh(undefined, blocks)
-      mesh.castShadow = true
-      group.add(mesh)
-      return mesh
+    const add = (): Object3D => {
+      const part = new Object3D()
+      group.add(part)
+      return part
     }
-    const parts = Object.fromEntries(PARTS.map((name) => [name, add()])) as Record<PartName, Mesh>
+    const parts = Object.fromEntries(PARTS.map((name) => [name, add()])) as Record<PartName, Object3D>
     const load = add()
     load.position.set(0, 0.42, 0.4)
     group.position.set(b.x + 0.5, 0, b.y + 0.5)
-    return { group, parts, load, look: '', heading: 0, stride: 0, size: b.grown ? 1 : 0.1, cheerUntil: 0, lastHit: 0 }
+    return { group, parts, shapes: null, load, loadShape: null, look: '', heading: 0, stride: 0, size: b.grown ? SIZES[b.species] : 0.1, cheerUntil: 0, lastHit: 0 }
   }
 
   private updateOtter(state: BaseState, seconds: number, time: number, lake: number): void {

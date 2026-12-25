@@ -1,14 +1,13 @@
-import type { BuildingKind, DecorKind } from '../sim/catalog'
+import type { BuildingKind } from '../sim/catalog'
+import { walrusModel } from './animals'
 import { C } from './palette'
-import { banner, barrel, chimney, door, logPile, logWalls, pane, roof, stoneWalls, timberWalls } from './parts'
+import { burrow, den, guild, stable } from './homes'
+import { RED, SLATE, TEAL, THATCH, banner, barrel, chimney, door, logPile, logWalls, pane, roof, stoneWalls, timberWalls } from './parts'
 import { Vox } from './voxel'
 
 /** Blocks per tile. A building of 2 x 2 tiles therefore has a floor of 20 x 20 blocks. */
 export const TILE_BLOCKS = 10
 
-const THATCH: [number, number] = [C.thatch, C.thatchDark]
-const RED: [number, number] = [C.roof, C.roofDark]
-const SLATE: [number, number] = [C.slate, C.slateDark]
 
 function lodge(level: number): Vox {
   const v = new Vox()
@@ -35,7 +34,8 @@ function lodge(level: number): Vox {
   } else {
     stoneWalls(v, 3, 2, 4, 14, 5, 11)
     timberWalls(v, 2, 7, 3, 16, 6, 13)
-    roof(v, 0, 13, 1, 20, 17, level === 4 ? RED : SLATE)
+    roof(v, 0, 13, 1, 20, 17, level === 4 ? RED : level === 5 ? SLATE : TEAL)
+    if (level === 6) v.box(8, 21, 8, 4, 2, 3, C.gold).box(9, 23, 9, 2, 5, 1, 0x6fd0d8)
     pane(v, 5, 9, 15)
     pane(v, 13, 9, 15)
     pane(v, 17, 9, 8, 'side')
@@ -45,7 +45,7 @@ function lodge(level: number): Vox {
   door(v, 10, level > 3 ? 1 : 2, 14, 5)
   v.box(9, 0, 15, 5, 1, 3, C.stoneLight)
   if (level >= 3) barrel(v, 16, 0, 16)
-  if (level === 5) {
+  if (level >= 5) {
     // A watchtower with a banner marks a proud family
     stoneWalls(v, 14, 0, 0, 6, 19, 6)
     v.box(13, 19, -1, 8, 1, 8, C.bark)
@@ -75,7 +75,7 @@ function barn(level: number): Vox {
   v.box(8, h + 3, 18, 4, 3, 1, C.bark).box(9, h + 3, 18, 2, 2, 1, C.dark, 0)
   barrel(v, 16, 0, 17)
   if (level >= 2) barrel(v, 1, 0, 17)
-  if (level === 3) banner(v, 9, h + 9, 9, 8, C.blue)
+  if (level >= 3) banner(v, 9, h + 9, 9, 8, C.blue)
   return v
 }
 
@@ -149,6 +149,11 @@ function holt(): Vox {
   return v
 }
 
+function walrus(): Vox {
+  const v = new Vox().blob(5, 0, 5, 6, 3.4, 5.6, [0xa9cbd8, 0xc2dde6, 0xeef6f8], 0.1)
+  return walrusModel(v.cut(-3, -8, -3, 18, 8, 18), 5, 3, 4)
+}
+
 function tower(level: number): Vox {
   const v = new Vox()
   const h = 14 + level * 3
@@ -167,7 +172,8 @@ function tower(level: number): Vox {
   v.box(6, h + 1, 6, 3, 2, 3, C.stoneLight).box(1, h + 1, 6, 2, 2, 2, C.glow, 0)
   for (const x of [0, 9]) for (const z of [0, 9]) v.box(x, h + 1, z, 1, 6, 1, C.bark)
   roof(v, -2, h + 7, -2, 14, 14, level === 1 ? THATCH : level === 2 ? RED : SLATE, 'z')
-  if (level === 3) banner(v, 5, h + 12, 5, 8, C.red)
+  if (level >= 3) banner(v, 5, h + 12, 5, 8, C.red)
+  if (level === 4) for (const x of [-1, 10]) v.box(x, h + 3, 10, 1, 4, 1, 0x6fd0d8).box(x, h - 1, 10, 1, 1, 1, C.iron)
   return v
 }
 
@@ -179,58 +185,14 @@ export function buildingModel(kind: BuildingKind, level: number): Vox {
     case 'nursery': return nursery(level)
     case 'berries': return berries(level)
     case 'kitchen': return kitchen(level)
+    case 'burrow': return burrow(level)
+    case 'stable': return stable(level)
+    case 'den': return den(level)
+    case 'guild': return guild(level)
+    case 'walrus': return walrus()
     case 'tower': return tower(level)
     case 'holt': return holt()
   }
-}
-
-/** `links` says on which sides (0 up, 1 right, 2 down, 3 left) a barrier continues, as bits. */
-export function decorModel(kind: DecorKind, links = 0): Vox {
-  const v = new Vox()
-  if (kind === 'fence' || kind === 'wall' || kind === 'gate') return barrier(v, kind, links || 0b1010)
-  if (kind === 'path') {
-    for (const [x, z, w, d] of [[0, 0, 4, 3], [5, 0, 5, 4], [0, 4, 3, 5], [4, 5, 6, 2], [4, 8, 3, 2], [8, 8, 2, 2]] as const) v.box(x, 0, z, w, 1, d, x % 2 ? C.stoneLight : C.stone)
-  } else if (kind === 'lantern') {
-    stoneWalls(v, 3, 0, 3, 4, 1, 4)
-    v.box(4, 1, 4, 2, 7, 2, C.bark).box(3, 8, 3, 4, 1, 4, C.iron).box(4, 9, 4, 2, 3, 2, C.glow, 0).box(3, 12, 3, 4, 1, 4, C.iron)
-  } else {
-    v.box(1, 0, 1, 8, 1, 8, C.dirtDark, 0.1)
-    for (const [i, [x, z]] of ([[2, 2], [6, 3], [4, 5], [2, 7], [7, 7]] as const).entries()) {
-      v.box(x, 1, z, 1, 2, 1, C.moss).box(x - 1, 2, z, 3, 1, 1, [C.red, C.cream, C.gold][i % 3]!).box(x, 2, z - 1, 1, 1, 3, [C.red, C.cream, C.gold][i % 3]!).set(x, 3, z, C.gold, 0)
-    }
-  }
-  return v
-}
-
-function barrier(v: Vox, kind: 'fence' | 'wall' | 'gate', links: number): Vox {
-  const on = (side: number) => (links & (1 << side)) !== 0
-  if (kind === 'gate') {
-    // The doors stand across the way that people walk
-    const upright = (on(0) || on(2)) && !on(1) && !on(3)
-    const put = (x: number, y: number, z: number, w: number, h: number, d: number, colour: number) => (upright ? v.box(z, y, x, d, h, w, colour) : v.box(x, y, z, w, h, d, colour))
-    put(0, 0, 3, 2, 13, 4, C.stone)
-    put(8, 0, 3, 2, 13, 4, C.stone)
-    put(0, 13, 3, 10, 2, 4, C.bark)
-    put(2, 0, 4, 3, 9, 2, C.wood)
-    put(5, 0, 4, 3, 9, 2, C.plank)
-    put(2, 5, 4, 6, 1, 2, C.iron)
-    put(4, 15, 4, 2, 2, 2, C.glow)
-    return v
-  }
-  const arms = [[4, 0, 2, 5], [5, 4, 5, 2], [4, 5, 2, 5], [0, 4, 5, 2]] as const
-  arms.forEach(([x, z, w, d], side) => {
-    if (!on(side)) return
-    const across = side % 2 === 0
-    if (kind === 'fence') v.box(x + (across ? 0 : 0), 2, z, across ? 1 : w, 1, across ? d : 1, C.plank).box(x, 5, z, across ? 1 : w, 1, across ? d : 1, C.plank)
-    else {
-      stoneWalls(v, across ? 2 : x, 0, across ? z : 2, across ? 6 : w, 9, across ? d : 6)
-      const at = side === 0 || side === 3 ? 0 : 7
-      stoneWalls(v, across ? 2 : at, 9, across ? at : 2, across ? 6 : 3, 2, across ? 3 : 6)
-    }
-  })
-  if (kind === 'fence') v.box(3, 0, 3, 3, 7, 3, C.wood).box(4, 7, 4, 1, 1, 1, C.pale)
-  else stoneWalls(v, 2, 0, 2, 6, 10, 6)
-  return v
 }
 
 export function sawBlade(): Vox {

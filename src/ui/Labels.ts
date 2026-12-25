@@ -2,7 +2,7 @@ import type { BaseState } from '../sim/base'
 import { BUILDINGS } from '../sim/catalog'
 import { isActive, otterHere } from '../sim/base'
 import type { Good } from '../sim/goods'
-import { missing } from '../sim/status'
+import { RECIPES, missing } from '../sim/status'
 import type { Spot } from '../world/view'
 import { develop, pic } from './pics'
 
@@ -23,8 +23,8 @@ export class Labels {
     for (const b of state.buildings) {
       const middle = BUILDINGS[b.kind].size / 2
       const at = { x: b.x + middle, y: middle * 1.5 + 0.5, z: b.y + middle }
-      if (b.site) wanted.set(`${b.id}`, { at, html: `<div class="bar"><i style="width:${(b.site.done / b.site.trips) * 100}%"></i></div>` })
-      else if (state.raid || b.kind === 'lodge' || b.kind === 'kitchen' || b.kind === 'barn' || b.kind === 'tower' || (b.kind === 'holt' && !otterHere(state))) continue
+      if (b.site) wanted.set(`${b.id}`, { at, html: `${b.site.repair ? '<b class="warn">Damaged</b>' : ''}<div class="bar"><i style="width:${(b.site.done / b.site.trips) * 100}%"></i></div>` })
+      else if (state.raid || !RECIPES[b.kind].makes.length || (b.kind === 'holt' && !otterHere(state))) continue
       else if (!isActive(state, b)) wanted.set(`${b.id}`, { at, html: '<b class="warn">Too dry</b>' })
       else {
         const lack = missing(state, b)
