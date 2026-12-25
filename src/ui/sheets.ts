@@ -14,6 +14,7 @@ import { cargo, recipe, waiting, wall } from './machines'
 import { button, card, gift, head, list, price, title } from './bits'
 import { help, intro, menu } from './guide'
 import { lessons } from './lessons'
+import { news } from './news'
 import { animal, charms, guild, member, village } from './guilds'
 import { account, colony, forget, leave, login, parcels, send, type Social } from './colony'
 import { pic, sign } from './pics'
@@ -21,7 +22,7 @@ import { refuge } from './refuge'
 import { fallen, link, world } from './places'
 import { BUILDING_WORDS, DECOR_WORDS, GOOD_NAMES, LODGE_NEXT, PLACE_WORDS } from './words'
 
-export type Sheet = 'build' | 'dam' | 'village' | 'otter' | 'menu' | 'hello' | 'welcome' | 'night' | 'dawn' | 'walrus' | 'charms' | 'world' | 'fallen' | 'help' | 'lessons' | 'restart' | `intro:${number}` | 'colony' | 'login' | 'account' | 'parcels' | 'leave' | 'forget' | `send:${string}` | `refuge:${string}` | `link:${string}` | `guild:${string}` | `building:${number}` | `wall:${number}` | `beaver:${number}`
+export type Sheet = 'build' | 'dam' | 'village' | 'otter' | 'menu' | 'hello' | 'welcome' | 'night' | 'dawn' | 'walrus' | 'charms' | 'world' | 'fallen' | 'help' | 'lessons' | 'restart' | `intro:${number}` | `news:${number}` | 'colony' | 'login' | 'account' | 'parcels' | 'leave' | 'forget' | `send:${string}` | `refuge:${string}` | `link:${string}` | `guild:${string}` | `building:${number}` | `wall:${number}` | `beaver:${number}`
 
 export function sheetHtml(sheet: Sheet, realm: Realm, message: string, social: Social): string {
   const state = here(realm)
@@ -58,7 +59,8 @@ export function sheetHtml(sheet: Sheet, realm: Realm, message: string, social: S
     }
     case 'menu': return menu(state.place === 'valley')
     case 'help': return help()
-    case 'lessons': return lessons(state)
+    case 'news': return news(Number(id), realm.places.valley)
+    case 'lessons': return lessons(state, Boolean(realm.places.cave))
     case 'intro': return intro(Number(id), realm.places.valley.buildings.some((b) => b.kind === 'sawmill'))
     case 'restart':
       return title('Start over?', social.online.name ? 'This erases your village, here and online.' : 'This erases your village on this device.') +

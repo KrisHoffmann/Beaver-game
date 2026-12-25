@@ -120,7 +120,7 @@ export class Ui {
       if (now > (this.lastStock[good] ?? now)) this.pop(this.part('stock').querySelector(`[data-good="${good}"]`))
       this.lastStock[good] = now
     }
-    this.set('say', `${pic(hint.who)}<p>${hint.step ? `<small>Step ${hint.step} of ${STEPS}</small>` : ''}${byTouch() ? hint.text : hint.text.replace(/\b([Tt])ap\b/g, (_, t: string) => (t === 'T' ? 'Click' : 'click'))}</p>`)
+    this.set('say', `${pic(hint.who)}<p>${hint.step ? `<small>Step ${hint.step} of ${STEPS}</small>` : ''}${hint.text}</p>`)
     this.set('mute', sign(isMuted() ? 'mute' : 'sound', isMuted() ? 'Turn sound on' : 'Turn sound off'))
     this.set('side', social.visiting ? '' : sideButtons(realm, state, social))
     this.root.classList.toggle('visiting', Boolean(social.visiting))
@@ -151,7 +151,8 @@ export class Ui {
   }
 
   /** Update a part only when its content changed. */
-  private set(name: string, html: string): void {
+  private set(name: string, text: string): void {
+    const html = byTouch() ? text : text.replace(/>[^<]+/g, clicks)
     if (this.shown.get(name) === html) return
     this.shown.set(name, html)
     const typed = name === 'content' ? this.values() : {}
@@ -244,6 +245,9 @@ function bar(state: BaseState, mode: Mode): string {
   return `<nav>${state.rock.length ? toggle('mine', 'Mine') : ''}${tool('B', 'open:build', 'build', 'Build')}${toggle('dig', 'Canal')}${toggle('clear', 'Clear')}
     ${tool('H', 'open:dam', 'dam', 'Dam', false, canRaiseDam(state) ? 'ready' : '')}${tool('V', 'open:village', 'beaver-helper-1-1', 'Village')}</nav>`
 }
+
+/** With a mouse you click. Only for text, never inside a tag. */
+const clicks = (text: string): string => text.replace(/\bTap\b/g, 'Click').replace(/\btap\b/g, 'click')
 
 const actionOf = (target: EventTarget | null): string | null =>
   target instanceof Element ? (target.closest('[data-act]')?.getAttribute('data-act') ?? null) : null

@@ -32,6 +32,8 @@ export function help(): string {
   const topics: [string, string, string][] = [
     ['dig', 'Moving around', lookAround()],
     ['nursery1', 'Goods', 'A canal starts where you start dragging and flows to where you let go. Nursery to sawmill to barn is the first chain. Machines need green, watered land near the dam.'],
+    ['build', 'Placing', byTouch() ? 'Drag a new building to its place. The round arrow turns it. Tap a building later to move or turn it for free.' : 'A new building follows the mouse. Click to put it down, press R to turn it, and hold Shift to place several. Moving and turning is always free.'],
+    ['barn2', 'All goods', 'Press the bar at the top for a list of everything you have, with what comes in and goes out every minute.'],
     ['beaver-lumberjack-1-1', 'Jobs', 'Helpers do a bit of everything. Under Village you put animals in a guild, where they work faster and get better with practice.'],
     ['lodge2', 'Growing', 'Upgrade a lodge and the family gets bigger. Upgrade the barn to store more.'],
     ['workshop1', 'Production lines', 'From dam level 4 you make crates, later tools and wheels. A loading dock ships goods from the barn to a machine. A smithy and a wheelwright need two goods at once.'],
@@ -46,4 +48,4 @@ export function help(): string {
 }
 
 export const menu = (valley: boolean): string =>
-  title('Menu') + `<div class="row">${button('open:help', 'How to play')}</div><div class="row">${valley ? button('open:intro:0', 'Restart the tutorial') : button('open:lessons', 'Tutorial for this outpost')}</div><div class="row">${button('open:restart', 'Start a new game', true, 'plain')}</div>`
+  title('Menu') + `<div class="row">${button('open:help', 'How to play')}${button('open:news:0', 'What is new', true, 'plain')}</div><div class="row">${valley ? button('open:intro:0', 'Restart the tutorial') : button('open:lessons', 'Tutorial for this outpost')}</div><div class="row">${button('open:restart', 'Start a new game', true, 'plain')}</div>`

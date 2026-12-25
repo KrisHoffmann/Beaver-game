@@ -22,17 +22,25 @@ export function saveGame(state: Realm): void {
 }
 
 const INTRO = 'beaver-game-intro'
+const NEWS_SEEN = 'beaver-game-news'
+/** Raise this with every update that players should hear about, and rewrite src/ui/news.ts. */
+const NEWS = 1
 let met = false
-/** True once per device, for a village that has yet to be built. */
-export function needsIntro({ places: { valley } }: Realm): boolean {
-  if (met) return false
+
+/** What to open first: the introduction for a new village, the news for one that existed before an update. Once per device. */
+export function greeting({ places: { valley } }: Realm): 'intro:0' | 'news:0' | null {
+  if (met) return null
   met = true
-  if (valley.damLevel > 1 || valley.buildings.some((b) => b.kind === 'sawmill')) return false
+  const fresh = valley.damLevel === 1 && !valley.buildings.some((b) => b.kind === 'sawmill')
   try {
-    if (localStorage.getItem(INTRO)) return false
+    const seen = Number(localStorage.getItem(NEWS_SEEN) ?? 0)
+    const known = localStorage.getItem(INTRO) !== null
+    localStorage.setItem(NEWS_SEEN, String(NEWS))
+    if (!fresh) return seen < NEWS ? 'news:0' : null
     localStorage.setItem(INTRO, '1')
+    return known ? null : 'intro:0'
   } catch {
-    // Without storage the introduction simply shows every time.
+    // Without storage only the introduction shows, every time.
+    return fresh ? 'intro:0' : null
   }
-  return true
 }

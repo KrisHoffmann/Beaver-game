@@ -48,6 +48,7 @@ TypeScript, three.js, Vite, Vitest. Planned: Capacitor for iOS/Android, with the
 - Visual quality matters to Kris: new things get proper illustrations, animation and sound feedback, not placeholders.
 - No emoji as icons in the game; use proper art or SVG.
 - Player-facing text: put it in per-language files, with a check that languages stay in sync, as soon as a second language is added.
+- Every update players notice: rewrite `src/ui/news.ts`, raise `NEWS` in `src/storage.ts` (existing players then see it once), and update the tutorial in `src/ui/lessons.ts` and the help in `src/ui/guide.ts`.
 - Every simulation rule gets a test.
 - Record the source and license of every third-party asset in `docs/assets.md`.
 

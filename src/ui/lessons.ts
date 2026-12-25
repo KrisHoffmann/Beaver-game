@@ -1,6 +1,7 @@
 import { BALANCE } from '../sim/balance'
 import type { BaseState } from '../sim/base'
 import { BARRIERS } from '../sim/catalog'
+import { isHungry } from '../sim/hunger'
 import { LANDS } from '../sim/lands'
 import { missing } from '../sim/status'
 import { button, card, title } from './bits'
@@ -66,11 +67,54 @@ export function lessonsFor(state: BaseState): Lesson[] {
   ]
 }
 
-export function lessons(state: BaseState): string {
-  const all = lessonsFor(state)
-  const next = all.findIndex((l) => !l.done)
-  const left = all.filter((l) => !l.done).length
-  const row = (l: Lesson, i: number) => card(l.pic, `${i + 1}. ${l.name}`, l.why, l.done ? '<b class="done">Done</b>' : i === next ? button(l.act, l.label) : '')
-  return title(state.place === 'valley' ? 'Tutorial' : PLACE_WORDS[state.place].name, left ? `${all.length - left} of ${all.length} done. Your village stays as it is.` : 'You know it all! Your village has everything it needs to grow.') +
-    all.map(row).join('') + `<div class="row">${button('close', 'Back to the village', true, 'plain')}</div>`
+/** What comes after the first steps, per dam level. */
+function chapters(state: BaseState, cave: boolean): { level: number; name: string; lessons: Lesson[] }[] {
+  const count = (kind: string, level = 1) => state.buildings.filter((b) => b.kind === kind && b.level >= level).length
+  const guards = state.beavers.filter((b) => b.job === 'guard').length
+  const decor = (...kinds: string[]) => state.decor.some((d) => d && kinds.includes(d))
+  const ships = state.buildings.some((b) => b.kind === 'dock' && b.ships)
+  const made = (kind: 'workshop' | 'smithy' | 'wheelwright') => state.buildings.some((b) => b.kind === kind && b.level > 0 && !missing(state, b))
+  const more = (pic: string, name: string, why: string, done: boolean, act = 'open:build', label = 'Build'): Lesson => ({ pic, name, why, done, act, label })
+  return [
+    { level: 2, name: 'Friends and food', lessons: [
+      more('berries1', 'Plant a berry garden', 'Berries are for jam and pie, and later your animals eat them too. Dig a canal to the barn.', count('berries') > 0),
+      more('kitchen1', 'Build a kitchen', 'It cooks fish pie for Olive and jam for the village. “Keep cooking this” goes on by itself.', count('kitchen') > 0),
+      more('pie', 'Share a dish', `Tap Olive or Village to share. Every heart helps, and every next heart asks for more dishes: ${BALANCE.heartCosts.join(', ')}. Five make a feast, until you beat a chief.`, state.hearts.otter + state.hearts.village > 0 || state.nights >= BALANCE.raid.chiefEvery, 'open:village', 'Village'),
+      more('guild1', 'Build a guild hall', 'Teach whole groups of animals to work or fight better, in every place.', count('guild') > 0),
+      more('portal-tunnel', 'Settle in the cave', 'The next dam needs iron, and that is only found in the cave.', cave, 'open:world', 'World'),
+    ] },
+    { level: 3, name: 'A village that must eat', lessons: [
+      more('berry', 'Keep everybody fed', 'Animals now eat fish, berries and clams from the barn. Hungry animals work slower. “All goods” at the top shows whether enough comes in.', state.stock.berry + state.stock.fish + state.stock.clam >= 40 && !state.beavers.some(isHungry)),
+      more('tower2', 'Watch every side', 'Raiders come from several sides, and boars and badgers go for farms and towers. Three watchtowers of level 2 make a good start.', count('tower', 2) >= 3),
+      more('ironwall', 'Make a wall stronger', 'Tap a wall to upgrade it, one piece or the whole line. Rams knock down weak walls.', decor('ironwall', 'crystalwall', 'irongate'), 'close', 'Show me'),
+    ] },
+    { level: 4, name: 'The first production line', lessons: [
+      more('workshop1', 'Make crates', 'A workshop turns three planks into a crate. Bring planks with a canal, and dig another one to the barn.', made('workshop')),
+      more('dock1', 'Ship with a loading dock', 'It takes goods out of the barn and sets them afloat. Tap it and choose what it ships.', ships),
+    ] },
+    { level: 5, name: 'Two goods at once', lessons: [
+      more('smithy1', 'Forge tools', 'The smithy needs iron and logs together. Use two docks, on two canals or mixed on one.', made('smithy')),
+      more('beaver-guard-1-1', 'Keep watch by day', 'Thieves now come by daylight too, without warning. Keep at least two guards on the job, also while the others work.', guards >= 2, 'open:village', 'Village'),
+    ] },
+    { level: 6, name: 'The long line', lessons: [
+      more('wheelwright1', 'Build wheels', 'Crates and tools together become wheels. The highest dam levels ask for many, so build more than one line.', made('wheelwright')),
+    ] },
+  ]
+}
+
+export function lessons(state: BaseState, cave: boolean): string {
+  const first = lessonsFor(state)
+  const all = state.place === 'valley' ? [{ level: 1, name: 'First steps', lessons: first }, ...chapters(state, cave)] : [{ level: 1, name: '', lessons: first }]
+  const open = all.filter((c) => c.level <= state.damLevel || state.place !== 'valley')
+  const known = open.flatMap((c) => c.lessons)
+  const next = known.find((l) => !l.done)
+  const left = known.filter((l) => !l.done).length
+  const row = (l: Lesson, i: number) => card(l.pic, `${i + 1}. ${l.name}`, l.why, l.done ? '<b class="done">Done</b>' : l === next ? button(l.act, l.label) : '')
+  // Finished chapters go to the bottom, so nobody has to scroll past what they know.
+  const parts = [...open].sort((a, b) => Number(a.lessons.every((l) => l.done)) - Number(b.lessons.every((l) => l.done)))
+  const later = all.find((c) => !open.includes(c))
+  return title(state.place === 'valley' ? 'Tutorial' : PLACE_WORDS[state.place].name, left ? `${known.length - left} of ${known.length} done. Your village stays as it is.` : 'You know it all! Your village has everything it needs to grow.') +
+    parts.map((c) => (c.name ? `<h3 class="part">${c.level > 1 ? `Dam level ${c.level}: ${c.name.toLowerCase()}` : c.name}</h3>` : '') + c.lessons.map(row).join('')).join('') +
+    (later ? `<p class="wish">Next, at dam level ${later.level}: ${later.name.toLowerCase()}.</p>` : '') +
+    `<div class="row">${button('close', 'Back to the village', true, 'plain')}</div>`
 }

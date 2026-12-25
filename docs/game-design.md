@@ -158,6 +158,8 @@ Asked for by Kris and the players: complexity should grow towards Factorio at hi
 
 ## Learning the game (built 2026-12-25)
 
+The tutorial has a chapter per dam level up to 6, with unfinished chapters on top. After an update, existing players see a short “what is new” once per device; it stays in the menu.
+
 Five short introduction cards, then nine first steps in the advice at the top (sawmill, nursery, two canals, lodge, watchtower, walls, first night, dam). Menu > Restart the tutorial shows the cards again and then a list with what the village already has ticked off (`src/ui/lessons.ts`). Outposts have their own list, which opens when one is founded. The button that is needed lights up and signs hang above the buildings (`src/ui/hint.ts`, `guide.ts`). "How to play" is always in the menu. Dragging from building to building always makes a canal: it finds its own way when the drawn line is blocked. On a laptop: drag or right mouse button, wheel, arrow keys or WASD.
 
 ## Colonies (built 2026-12-25, first version)

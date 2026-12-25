@@ -12,7 +12,7 @@ import { BALANCE } from '../sim/balance'
 import { comeBack, evacuate, lastStand } from '../sim/refuge'
 import { chooseCharm } from '../sim/village'
 import type { PlaceId } from '../sim/lands'
-import { loadGame, needsIntro, saveGame } from '../storage'
+import { greeting, loadGame, saveGame } from '../storage'
 import { Labels } from '../ui/Labels'
 import { MiniMap } from '../ui/MiniMap'
 import { Ui } from '../ui/Ui'
@@ -98,7 +98,8 @@ export class Game {
     this.labels.update(this.base, (spot) => this.world.rig.screen(spot), hint.marks)
     this.map.update(this.base, this.world.rig.corners(), this.time)
     this.ui.update(this.shown, this.tools.mode, hint, this.colony.social)
-    if (!visit && !this.ui.isOpen && needsIntro(this.realm)) this.ui.open('intro:0')
+    const greet = visit || this.ui.isOpen ? null : greeting(this.realm)
+    if (greet) this.ui.open(greet)
   }
 
   /** What happens in places that are out of sight. */
@@ -226,8 +227,7 @@ export class Game {
         return
       case 'collect': return this.collect()
       case 'feed':
-        this.done(feed(this.realm.places.valley, detail as Friend), sfx.great)
-        return this.world.animals.cheer(detail === 'otter' ? 'otter' : 'all', this.time)
+        return this.done(feed(this.realm.places.valley, detail as Friend), sfx.great), this.world.animals.cheer(detail === 'otter' ? 'otter' : 'all', this.time)
       case 'greet':
         this.done({ ...this.base, otterMet: true }, sfx.great)
         return this.world.animals.cheer('otter', this.time)
