@@ -1,10 +1,12 @@
 import { BALANCE } from './balance'
 import { storageCap, type BaseState } from './base'
-import type { Beaver, Job, Task } from './beaver'
+import type { Beaver, Task } from './beaver'
 import { finishSite } from './build'
 import { BUILDINGS } from './catalog'
-import type { Good } from './goods'
-import { BOULDERS, DAM_ROW, sameTile, tileIndex, type Tile } from './map'
+import { ORES, type Good } from './goods'
+import { LANDS, depth, veinAt } from './lands'
+import { COLS, DAM_ROW, sameTile, tileAt, tileIndex, type Tile } from './map'
+import { bonus, practise, workSpeed, type Trade } from './village'
 import { random } from './random'
 import { beside, findPath } from './walk'
 
@@ -19,12 +21,6 @@ export function stepBeavers(draft: BaseState, seconds: number): void {
     else if (beaver.task) perform(draft, beaver, beaver.task, seconds)
     else choose(draft, beaver)
   }
-}
-
-export function workSpeed(state: BaseState, beaver: Beaver, trade: Job): number {
-  const tier = 1 + BALANCE.speedPerTier * (beaver.tier - 1)
-  const hearts = 1 + BALANCE.villageSpeedPerHeart * state.hearts.village
-  return tier * hearts * (beaver.job === trade ? BALANCE.tradeBonus : 1)
 }
 
 function walk(draft: BaseState, beaver: Beaver, seconds: number): void {
@@ -63,33 +59,54 @@ function choose(draft: BaseState, beaver: Beaver): void {
   const { job } = beaver
   const chores: (() => boolean)[] =
     job === 'lumberjack' ? [() => gather(draft, beaver, 'chop')]
-    : job === 'miner' ? [() => gather(draft, beaver, 'mine')]
-    : [() => repair(draft, beaver), () => build(draft, beaver), ...scarcest(draft, beaver)]
+    : job === 'miner' ? [() => dig(draft, beaver), () => mine(draft, beaver)]
+    : job === 'gatherer' ? [() => gather(draft, beaver, 'pick')]
+    : [() => repair(draft, beaver), () => build(draft, beaver), () => dig(draft, beaver), ...scarcest(draft, beaver)]
+  // Looking for work takes effort, so nobody tries again straight away.
   if (!chores.some((chore) => chore())) stroll(draft, beaver)
 }
 
 /** Helpers and builders without building work gather whatever is short. */
 function scarcest(draft: BaseState, beaver: Beaver): (() => boolean)[] {
-  const both = [() => gather(draft, beaver, 'chop'), () => gather(draft, beaver, 'mine')]
-  return draft.stock.stone < draft.stock.log ? both.reverse() : both
+  const { log, stone, herb } = draft.stock
+  const chores: [number, () => boolean][] = [[log, () => gather(draft, beaver, 'chop')], [stone, () => mine(draft, beaver)], [herb * 2, () => gather(draft, beaver, 'pick')]]
+  return chores.sort(([a], [b]) => a - b).map(([, chore]) => chore)
 }
 
-const isTaken = (draft: BaseState, at: Tile): boolean =>
-  draft.beavers.some((b) => b.task && 'at' in b.task && sameTile(b.task.at, at))
+const workersAt = (draft: BaseState, at: Tile): number =>
+  draft.beavers.filter((b) => b.task && 'at' in b.task && sameTile(b.task.at, at)).length
 
-function gather(draft: BaseState, beaver: Beaver, kind: 'chop' | 'mine'): boolean {
-  if (draft.stock[kind === 'chop' ? 'log' : 'stone'] >= storageCap(draft)) return false
-  const spots = (kind === 'chop' ? draft.trees.filter((t) => t.regrow === 0) : BOULDERS).filter((t) => !isTaken(draft, t))
-  const near = (tile: Tile) => spots.find((s) => beside(s, 1, tile))
+/** Walk to the nearest of these spots and start working there. */
+function workAt(draft: BaseState, beaver: Beaver, kind: 'chop' | 'mine' | 'pick' | 'dig', spots: readonly Tile[], together = 1): boolean {
+  const free = new Set(spots.filter((t) => workersAt(draft, t) < together).map(tileIndex))
+  if (free.size === 0) return false
+  const near = ({ x, y }: Tile): Tile | undefined =>
+    [{ x, y: y - 1 }, { x: x + 1, y }, { x, y: y + 1 }, { x: x - 1, y }].find((t) => t.x >= 0 && t.x < COLS && free.has(tileIndex(t)))
   const path = findPath(draft, beaver, (tile) => near(tile) !== undefined)
-  if (!path) return false
-  const spot = near(path[path.length - 1] ?? { x: Math.round(beaver.x), y: Math.round(beaver.y) })
-  if (!spot) return false
+  const spot = path && near(path[path.length - 1] ?? { x: Math.round(beaver.x), y: Math.round(beaver.y) })
+  if (!path || !spot) return false
   beaver.path = path
   beaver.task = { kind, at: { x: spot.x, y: spot.y } }
   beaver.work = 0
   return true
 }
+
+function gather(draft: BaseState, beaver: Beaver, kind: 'chop' | 'pick'): boolean {
+  const [good, plant] = kind === 'chop' ? (['log', 'tree'] as const) : (['herb', 'herb'] as const)
+  if (draft.stock[good] >= storageCap(draft)) return false
+  return workAt(draft, beaver, kind, draft.trees.filter((t) => t.regrow === 0 && t.kind === plant))
+}
+
+/** Go for the ore there is least of, as far as it can be reached. */
+function mine(draft: BaseState, beaver: Beaver): boolean {
+  const { deposits } = LANDS[draft.place]
+  return ORES.filter((ore) => draft.stock[ore] < storageCap(draft) && deposits.some((d) => d.good === ore))
+    .sort((a, b) => draft.stock[a] - draft.stock[b])
+    .some((ore) => workAt(draft, beaver, 'mine', deposits.filter((d) => d.good === ore), BALANCE.minersPerDeposit))
+}
+
+const dig = (draft: BaseState, beaver: Beaver): boolean =>
+  draft.rock.includes(2) && workAt(draft, beaver, 'dig', draft.rock.flatMap((r, i) => (r === 2 ? [tileAt(i)] : [])))
 
 function repair(draft: BaseState, beaver: Beaver): boolean {
   const leak = draft.leaks.find((l) => !draft.beavers.some((b) => b.task?.kind === 'repair' && b.task.leak === l.x))
@@ -115,27 +132,53 @@ function stroll(draft: BaseState, beaver: Beaver): void {
   const home = draft.buildings.find((b) => b.id === beaver.home) ?? beaver
   const to = { x: Math.round(home.x - 2 + random(draft) * 5), y: Math.round(home.y - 1 + random(draft) * 5) }
   beaver.rest = 0.5 + random(draft) * 3
-  start(draft, beaver, { kind: 'stroll' }, (t) => sameTile(t, to))
+  // Close by is good enough: the exact spot may be inside a wall.
+  start(draft, beaver, { kind: 'stroll' }, (t) => Math.abs(t.x - to.x) < 2 && Math.abs(t.y - to.y) < 2)
 }
 
 /** Work on a task after arriving. */
 function perform(draft: BaseState, beaver: Beaver, task: Task, seconds: number): void {
-  const done = (trade: Job, needed: number): boolean => {
+  const done = (trade: Trade, needed: number): boolean => {
     beaver.work += seconds * workSpeed(draft, beaver, trade)
     return beaver.work >= needed
   }
-  const load = BALANCE.carry + BALANCE.carryPerTier * (beaver.tier - 1)
+  // Yaks are strong carriers.
+  const load = BALANCE.carry + BALANCE.carryPerTier * (beaver.tier - 1) + bonus(draft, 'carry') + (beaver.species === 'yak' ? 2 : 0)
+  const regrow = BALANCE.treeRegrowSeconds / (1 + bonus(draft, 'growth'))
   switch (task.kind) {
     case 'chop': {
       const tree = draft.trees.find((t) => sameTile(t, task.at))
       if (!tree || tree.regrow > 0) return finish(beaver)
       if (!done('lumberjack', BALANCE.chopSeconds)) return
-      tree.regrow = BALANCE.treeRegrowSeconds
+      tree.regrow = regrow
+      practise(beaver, 'lumberjack', load)
       return finish(beaver, { good: 'log', count: load })
     }
-    case 'mine':
-      if (done('miner', BALANCE.mineSeconds)) finish(beaver, { good: 'stone', count: load })
-      return
+    case 'pick': {
+      const plant = draft.trees.find((t) => sameTile(t, task.at))
+      if (!plant || plant.regrow > 0) return finish(beaver)
+      if (!done('gatherer', BALANCE.pickSeconds)) return
+      plant.regrow = regrow
+      practise(beaver, 'gatherer', load)
+      return finish(beaver, { good: 'herb', count: load })
+    }
+    case 'mine': {
+      const good = LANDS[draft.place].deposits.find((d) => sameTile(d, task.at))?.good
+      if (!good) return finish(beaver)
+      if (!done('miner', BALANCE.mineSeconds)) return
+      practise(beaver, 'miner', load)
+      return finish(beaver, { good, count: load })
+    }
+    case 'dig': {
+      const index = tileIndex(task.at)
+      if (draft.rock[index] !== 2) return finish(beaver)
+      if (!done('miner', BALANCE.digSeconds + BALANCE.digSecondsDeep * depth(task.at))) return
+      draft.rock[index] = 0
+      const good = veinAt(task.at)
+      const count = load + (good === 'stone' ? 0 : BALANCE.veinGoods)
+      practise(beaver, 'miner', count)
+      return finish(beaver, { good, count })
+    }
     case 'store':
       if (beaver.carry) {
         const { good, count } = beaver.carry
@@ -160,6 +203,7 @@ function perform(draft: BaseState, beaver: Beaver, task: Task, seconds: number):
       if (!site?.site) return finish(beaver)
       if (!done('builder', BALANCE.buildSeconds)) return
       site.site.done++
+      practise(beaver, 'builder', BALANCE.skill.perBuild)
       if (site.site.done >= site.site.trips) finishSite(draft, site)
       return finish(beaver)
     }

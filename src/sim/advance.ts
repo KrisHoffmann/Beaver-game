@@ -11,7 +11,7 @@ import { stepRaid } from './raid'
 import { stepBeavers } from './work'
 
 /** Goods that keep coming in while the player is away. */
-const EARNED: readonly Good[] = ['log', 'plank', 'stone', 'fish', 'berry']
+const EARNED: readonly Good[] = ['log', 'plank', 'stone', 'herb', 'fish', 'berry', 'iron', 'gold', 'crystal', 'clam']
 
 /** Catch up to `now` in fixed steps, so the result does not depend on the frame rate. */
 export function advance(state: BaseState, now: number): BaseState {
@@ -21,8 +21,9 @@ export function advance(state: BaseState, now: number): BaseState {
   if (gap <= 2 * BALANCE.replayMs) return replay(state, gap)
 
   // Long absence: let everything settle, measure what one sample earns, and scale that up.
-  // Foxes never win a night that nobody watched.
-  const settled = replay({ ...state, raid: null }, BALANCE.replayMs)
+  // Raiders never win a night that nobody watched, and give a warning after a long absence.
+  const threat = state.threat === null ? null : Math.max(state.threat, BALANCE.outpost.graceSeconds + (2 * BALANCE.replayMs) / 1000)
+  const settled = replay({ ...state, raid: null, threat }, BALANCE.replayMs)
   const sampled = replay(settled, BALANCE.replayMs)
   const samples = (gap - BALANCE.replayMs) / BALANCE.replayMs
   if (samples > BALANCE.sitesDoneAfterSamples) {
@@ -104,15 +105,15 @@ function accept(draft: BaseState, building: Building, kind: RawGood): boolean {
   return true
 }
 
-const PRODUCTS: Partial<Record<BuildingKind, RawGood>> = { nursery: 'log', berries: 'berry', holt: 'fish', sawmill: 'plank' }
+const PRODUCTS: Partial<Record<BuildingKind, RawGood>> = { nursery: 'log', berries: 'berry', holt: 'fish', walrus: 'clam', sawmill: 'plank' }
 
 function work(building: Building, seconds: number): void {
   const { kind } = building
-  if (kind === 'barn' || kind === 'lodge' || kind === 'kitchen' || kind === 'tower') return
+  if (!PRODUCTS[kind]) return
   if (building.output >= BALANCE.outputBuffer) return
   if (kind === 'sawmill' && building.input === 0) return
   building.work += seconds * (1 + BALANCE.machineSpeedPerLevel * (building.level - 1))
-  if (building.work < BALANCE.workSeconds[kind]) return
+  if (building.work < BALANCE.workSeconds[kind as keyof typeof BALANCE.workSeconds]) return
   building.work = 0
   building.output++
   if (kind === 'sawmill') building.input--

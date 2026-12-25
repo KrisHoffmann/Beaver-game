@@ -1,16 +1,18 @@
 /** Goods that float through canals. */
-export type RawGood = 'log' | 'plank' | 'fish' | 'berry'
+export type RawGood = 'log' | 'plank' | 'fish' | 'berry' | 'clam'
 /** Dishes are made in the kitchen and only exist in storage. */
-export type Dish = 'pie' | 'jam'
-export type Good = RawGood | 'stone' | Dish
+export type Dish = 'pie' | 'jam' | 'stew'
+export type Ore = 'stone' | 'iron' | 'gold' | 'crystal'
+export type Good = RawGood | Ore | 'herb' | Dish
 export type Amounts = Partial<Record<Good, number>>
-/** Friendship: the whole beaver village shares one row of hearts. */
-export type Friend = 'village' | 'otter'
+/** Friendship: the whole village shares one row of hearts. */
+export type Friend = 'village' | 'otter' | 'walrus'
 
-export const RAW_GOODS: readonly RawGood[] = ['log', 'plank', 'fish', 'berry']
-export const DISHES: readonly Dish[] = ['pie', 'jam']
-export const GOODS: readonly Good[] = ['log', 'plank', 'stone', 'fish', 'berry', 'pie', 'jam']
-export const FRIENDS: readonly Friend[] = ['village', 'otter']
-export const FAVOURITE: Record<Friend, Dish> = { village: 'jam', otter: 'pie' }
+export const RAW_GOODS: readonly RawGood[] = ['log', 'plank', 'fish', 'berry', 'clam']
+export const ORES: readonly Ore[] = ['stone', 'iron', 'gold', 'crystal']
+export const DISHES: readonly Dish[] = ['pie', 'jam', 'stew']
+export const GOODS: readonly Good[] = ['log', 'plank', 'stone', 'herb', 'fish', 'berry', 'iron', 'gold', 'crystal', 'clam', 'pie', 'jam', 'stew']
+export const FRIENDS: readonly Friend[] = ['village', 'otter', 'walrus']
+export const FAVOURITE: Record<Friend, Dish> = { village: 'jam', otter: 'pie', walrus: 'stew' }
 
-export const emptyStock = (): Record<Good, number> => ({ log: 0, plank: 0, stone: 0, fish: 0, berry: 0, pie: 0, jam: 0 })
+export const emptyStock = (): Record<Good, number> => Object.fromEntries(GOODS.map((g) => [g, 0])) as Record<Good, number>

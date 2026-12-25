@@ -1,6 +1,7 @@
 import type { BaseState } from './base'
 import { BARRIERS, BUILDINGS } from './catalog'
-import { BOULDERS, COLS, DAM_ROW, ROWS, tileAt, tileIndex, type Tile } from './map'
+import { LANDS } from './lands'
+import { COLS, DAM_ROW, ROWS, tileAt, tileIndex, type Tile } from './map'
 
 const STEPS = [[0, -1, 10], [1, 0, 10], [0, 1, 10], [-1, 0, 10], [1, -1, 14], [1, 1, 14], [-1, 1, 14], [-1, -1, 14]] as const
 
@@ -8,10 +9,11 @@ const STEPS = [[0, -1, 10], [1, 0, 10], [0, 1, 10], [-1, 0, 10], [1, -1, 14], [1
 function obstacles(state: BaseState, fox: boolean): Uint8Array {
   const blocked = new Uint8Array(COLS * ROWS)
   blocked.fill(1, 0, (DAM_ROW + 1) * COLS)
-  for (const t of BOULDERS) blocked[tileIndex(t)] = 1
-  for (const t of state.trees) if (t.regrow === 0) blocked[tileIndex(t)] = 1
+  for (const t of LANDS[state.place].deposits) blocked[tileIndex(t)] = 1
+  state.rock.forEach((r, i) => r && (blocked[i] = 1))
+  for (const t of state.trees) if (t.regrow === 0 && t.kind === 'tree') blocked[tileIndex(t)] = 1
   state.decor.forEach((d, i) => {
-    if (d === 'lantern' || (!fox && (d === 'fence' || d === 'wall'))) blocked[i] = 1
+    if (d === 'lantern' || (!fox && (d === 'fence' || d === 'wall' || d === 'ironwall'))) blocked[i] = 1
   })
   for (const b of state.buildings) {
     const { size } = BUILDINGS[b.kind]
@@ -70,4 +72,14 @@ export function beside(at: Tile, size: number, { x, y }: Tile): boolean {
   const inX = x >= at.x && x < at.x + size
   const inY = y >= at.y && y < at.y + size
   return (inX && (y === at.y - 1 || y === at.y + size)) || (inY && (x === at.x - 1 || x === at.x + size))
+}
+
+/** Move towards a tile. True on arrival. */
+export function stride(who: Tile, to: Tile, distance: number): boolean {
+  const [dx, dy] = [to.x - who.x, to.y - who.y]
+  const left = Math.hypot(dx, dy)
+  const part = left <= distance ? 1 : distance / left
+  who.x += dx * part
+  who.y += dy * part
+  return part === 1
 }

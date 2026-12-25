@@ -4,10 +4,11 @@ import { newBase, type BaseState } from './base'
 import { clearTile, fits, limitOf, moveBuilding, placeBuilding, placeDecor, upgradeBuilding } from './build'
 import { assignJob } from './beaver'
 import { BUILDINGS } from './catalog'
-import { BOULDERS, WILD_TREES, tileIndex } from './map'
+import { LANDS } from './lands'
+import { tileIndex } from './map'
 import { play, t, village } from './testkit'
 import { findPath } from './walk'
-import { workSpeed } from './work'
+import { workSpeed } from './village'
 
 const rich = { log: 60, stone: 60, plank: 60 }
 const withJob = (state: BaseState, job: BaseState['beavers'][0]['job']): BaseState => ({
@@ -21,8 +22,8 @@ describe('placing buildings', () => {
     const base = newBase(0)
     expect(fits(base, 'sawmill', t(17, 18))).toBe(true)
     expect(fits(base, 'sawmill', t(18, 12))).toBe(false) // lodge
-    expect(fits(base, 'nursery', BOULDERS[0]!)).toBe(false)
-    expect(fits(base, 'nursery', WILD_TREES[0]!)).toBe(false)
+    expect(fits(base, 'nursery', LANDS.valley.deposits[0]!)).toBe(false)
+    expect(fits(base, 'nursery', LANDS.valley.plants[0]!)).toBe(false)
     expect(fits(base, 'nursery', t(20, 9))).toBe(false) // towpath along the dam
     expect(fits(base, 'sawmill', t(39, 33))).toBe(false)
   })
@@ -35,8 +36,8 @@ describe('placing buildings', () => {
   it('respects costs and limits', () => {
     const poor = village()
     expect(placeBuilding(poor, 'sawmill', t(17, 18))).toBe(poor)
-    const second = village(rich)
-    expect(limitOf(second, 'lodge')).toBe(1)
+    const second = village(rich, [['lodge', 14, 14]])
+    expect(limitOf(second, 'lodge')).toBe(2)
     expect(placeBuilding(second, 'lodge', t(17, 18))).toBe(second)
   })
   it('can move a building for free, also by one tile', () => {
@@ -65,8 +66,8 @@ describe('beaver families', () => {
       expect(lodge(state).level).toBe(level)
       seen.push(state.beavers.map((b) => (b.grown ? `A${b.tier}` : 'baby')).join(' '))
     }
-    expect(seen).toEqual(['A1', 'A1 baby', 'A2 baby', 'A2 A1 baby', 'A3 A2 A1'])
-    expect(new Set(state.beavers.map((b) => b.name)).size).toBe(3)
+    expect(seen).toEqual(['A1', 'A1 baby', 'A2 baby', 'A2 A1 baby', 'A3 A2 A1 baby'])
+    expect(new Set(state.beavers.map((b) => b.name)).size).toBe(4)
   })
   it('charges 20 stone and 3 planks for the second level', () => {
     expect(BUILDINGS.lodge.costs[1]).toEqual({ stone: 20, plank: 3 })

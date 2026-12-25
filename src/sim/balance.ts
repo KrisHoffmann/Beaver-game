@@ -30,6 +30,14 @@ export const BALANCE = {
   /** Walking on a path is faster. */
   pathBonus: 1.5,
   chopSeconds: 4,
+  pickSeconds: 3,
+  /** Digging a tile of rock: near the entrance, and extra at the very bottom. */
+  digSeconds: 4,
+  digSecondsDeep: 10,
+  /** Extra goods from a tile that holds ore. */
+  veinGoods: 3,
+  /** Animals that can work at the same deposit. */
+  minersPerDeposit: 3,
   mineSeconds: 5,
   buildSeconds: 3,
   /** Goods carried per trip, and extra per outfit tier. */
@@ -46,7 +54,7 @@ export const BALANCE = {
   tripsPerLevel: 1,
 
   /** Seconds of work per item in a machine, and the speed gained per building level. */
-  workSeconds: { nursery: 3, sawmill: 2.2, holt: 3.5, berries: 3 },
+  workSeconds: { nursery: 3, sawmill: 2.2, holt: 3.5, berries: 3, walrus: 3.5 },
   machineSpeedPerLevel: 0.5,
   /** Finished items a building holds before it pauses. */
   outputBuffer: 3,
@@ -55,7 +63,7 @@ export const BALANCE = {
   /** Other goods that can queue inside a sawmill on their way through. */
   passBuffer: 3,
   /** Storage per good, per barn level. */
-  barnSpace: [60, 120, 240],
+  barnSpace: [60, 120, 240, 480],
 
   /** Night raids. The player decides when night falls; nothing is ever stolen while away. */
   raid: {
@@ -80,21 +88,48 @@ export const BALANCE = {
     loot: 6,
     /** Share of the foxes that must be chased off to win the night. */
     winShare: 0.6,
-    reward: { plank: 6, stone: 8 } as Amounts,
-    rewardPerNight: { plank: 2, stone: 3 } as Amounts,
   },
+  outpost: {
+    /** Seconds of play between raids on an outpost. These come by themselves. */
+    threatSeconds: 900,
+    /** Warning time after a long absence. */
+    graceSeconds: 180,
+    /** Nights that may be lost in a row before the outpost falls. */
+    hold: 3,
+    found: { cave: { plank: 30, stone: 40 }, snow: { plank: 60, stone: 60, iron: 20 } } as Record<string, Amounts>,
+    foundDamLevel: 2,
+    start: { cave: { log: 20, plank: 15, stone: 10 }, snow: { log: 30, plank: 30, stone: 30, herb: 10 } } as Record<string, Amounts>,
+    tunnelCosts: [{ stone: 40, plank: 20 }, { stone: 80, iron: 20 }, { stone: 120, iron: 40, gold: 20 }] as Amounts[],
+    /** Goods per second that a tunnel carries, per level. */
+    tunnelRate: [0.4, 0.9, 2],
+    roadCost: { stone: 260, plank: 120, iron: 50 } as Amounts,
+    roadRate: 1.5,
+    /** A walled road closes one side to raiders, and help from home arrives quicker. */
+    roadDefence: 0.3,
+  },
+  skill: {
+    /** Goods gathered (or the same worth of other work) for each rank, and the speed it gives. */
+    ranks: [100, 500, 2000, 5000],
+    boosts: [0.1, 0.25, 0.45, 0.7],
+    perBuild: 4,
+    perHit: 2,
+  },
+  guild: { most: 6, perLevel: 0.08, levelsPerHall: 2 },
   guard: { damage: 2, damagePerTier: 1.2, seconds: 0.8, reach: 1.5, speed: 1.35, bruises: 5, bruisesPerTier: 2, dizzySeconds: 7 },
-  tower: { damage: [2, 3.5, 6], range: [4.5, 5.5, 6.5], seconds: 1.2, flightSeconds: 0.35 },
+  tower: { damage: [2, 3.5, 6, 11], range: [4.5, 5.5, 6.5, 7.5], seconds: 1.2, flightSeconds: 0.35 },
 
   /** The otter moves in once the pond is this deep. */
   otterFromDamLevel: 2,
   recipes: {
     pie: { needs: { fish: 3, berry: 3 }, seconds: 12 },
     jam: { needs: { berry: 5 }, seconds: 8 },
+    stew: { needs: { clam: 4, herb: 3 }, seconds: 15 },
   } as Record<Dish, { needs: Amounts; seconds: number }>,
   maxHearts: 5,
   /** Extra canal speed (tiles per second) per otter heart. */
   otterSpeedPerHeart: 0.25,
+  /** Extra strength of guards and towers per walrus heart. */
+  defencePerHeart: 0.05,
   /** Extra work speed of all beavers per village heart. */
   villageSpeedPerHeart: 0.08,
 }

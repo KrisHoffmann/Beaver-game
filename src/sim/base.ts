@@ -1,7 +1,9 @@
 import { BALANCE } from './balance'
 import { BUILDINGS, type BuildingKind, type DecorKind } from './catalog'
 import { GOODS, emptyStock, type Amounts, type Dish, type Friend, type Good, type RawGood } from './goods'
-import { BOULDERS, COLS, DAM_LEFT, DAM_RIGHT, DAM_ROW, ROWS, WILD_TREES, isLand, sameTile, tileIndex, type Dir, type Tile } from './map'
+import { LANDS, type PlaceId, type PlantKind } from './lands'
+import { bonus, newShared, type Shared } from './village'
+import { COLS, DAM_LEFT, DAM_RIGHT, DAM_ROW, ROWS, isLand, sameTile, tileIndex, type Dir, type Tile } from './map'
 import { newBeaver, type Beaver } from './beaver'
 import type { NightReport, Raid } from './raid'
 
@@ -26,7 +28,7 @@ export interface Building extends Tile {
   /** 0 while it is being built for the first time. */
   level: number
   /** Building work in progress: trips with material done, out of the total. */
-  site: { done: number; trips: number } | null
+  site: { done: number; trips: number; /** Fixing damage instead of adding a level. */ repair?: boolean } | null
   /** Logs waiting to be sawn. */
   input: number
   /** Finished items waiting for room on a canal. */
@@ -46,6 +48,7 @@ export interface Leak {
 }
 
 export interface Tree extends Tile {
+  kind: PlantKind
   /** Seconds until it has grown back; 0 when it can be felled. */
   regrow: number
 }
@@ -57,7 +60,26 @@ export interface Kitchen {
   ready: Dish | null
 }
 
+/** How an outpost is connected to the valley. */
+export interface Link {
+  kind: 'tunnel' | 'road'
+  level: number
+}
+
+/** One place where animals live, with everything in it. */
 export interface BaseState {
+  place: PlaceId
+  /** The same in every place. */
+  shared: Shared
+  /** Per tile: 0 open, 1 solid rock, 2 rock marked for digging. Empty where there is no rock. */
+  rock: number[]
+  /** For outposts: the connection, and what travels along it. */
+  link: Link | null
+  flow: Partial<Record<Good, 'home' | 'out'>>
+  /** For outposts: seconds until raiders come by themselves. */
+  threat: number | null
+  /** For outposts: lost nights it can still take. */
+  hold: number
   damLevel: number
   stock: Record<Good, number>
   hearts: Record<Friend, number>
@@ -89,9 +111,16 @@ export const makeBuilding = (id: number, kind: BuildingKind, tile: Tile, level: 
 
 export function newBase(now: number, seed = 1): BaseState {
   return {
+    place: 'valley',
+    shared: newShared(),
+    rock: [],
+    link: null,
+    flow: {},
+    threat: null,
+    hold: BALANCE.outpost.hold,
     damLevel: 1,
     stock: { ...emptyStock(), ...BALANCE.startStock },
-    hearts: { village: 0, otter: 0 },
+    hearts: { village: 0, otter: 0, walrus: 0 },
     otterMet: false,
     kitchen: { cooking: null, secondsLeft: 0, ready: null },
     buildings: [
@@ -100,7 +129,7 @@ export function newBase(now: number, seed = 1): BaseState {
       makeBuilding(3, 'holt', { x: 26, y: 10 }, 1),
     ],
     beavers: [newBeaver(4, 1, { x: 18, y: 13 }, { grown: true, tier: 1 })],
-    trees: WILD_TREES.map((t) => ({ ...t, regrow: 0 })),
+    trees: LANDS.valley.plants.map((t) => ({ ...t, regrow: 0 })),
     canals: Array.from({ length: COLS * ROWS }, () => null),
     decor: Array.from({ length: COLS * ROWS }, () => null),
     leaks: [],
@@ -121,8 +150,9 @@ export const covers = (b: Building, { x, y }: Tile): boolean => {
 export const buildingOn = (state: BaseState, tile: Tile): Building | null =>
   state.buildings.find((b) => covers(b, tile)) ?? null
 
+export const isRock = (state: BaseState, tile: Tile): boolean => (state.rock[tileIndex(tile)] ?? 0) > 0
 const isWild = (state: BaseState, tile: Tile): boolean =>
-  BOULDERS.some((b) => sameTile(b, tile)) || state.trees.some((t) => sameTile(t, tile))
+  isRock(state, tile) || LANDS[state.place].deposits.some((b) => sameTile(b, tile)) || state.trees.some((t) => sameTile(t, tile))
 
 /** Open ground or an existing canal. */
 export function canDig(state: BaseState, tile: Tile): boolean {
@@ -133,14 +163,14 @@ export function canDig(state: BaseState, tile: Tile): boolean {
 export const isFree = (state: BaseState, tile: Tile): boolean =>
   canDig(state, tile) && state.canals[tileIndex(tile)] === null
 
-const NO_CANAL: readonly BuildingKind[] = ['lodge', 'kitchen', 'tower']
+const NO_CANAL: readonly BuildingKind[] = ['lodge', 'burrow', 'stable', 'den', 'kitchen', 'tower', 'guild']
 /** Finished buildings that canals can connect to. The kitchen works straight from storage. */
 export function machineOn(state: BaseState, tile: Tile): Building | null {
   const building = buildingOn(state, tile)
   return building && building.level > 0 && !NO_CANAL.includes(building.kind) ? building : null
 }
 export const isSource = (building: Building | null): boolean =>
-  building !== null && (building.kind === 'nursery' || building.kind === 'berries' || building.kind === 'holt')
+  building !== null && (building.kind === 'nursery' || building.kind === 'berries' || building.kind === 'holt' || building.kind === 'walrus')
 
 /** A higher dam waters more land; open leaks take some of it back. */
 export function hasWater(state: BaseState, { x, y }: Tile): boolean {
@@ -153,11 +183,12 @@ export function hasWater(state: BaseState, { x, y }: Tile): boolean {
 }
 /** Machines need water on at least their upper left tile. */
 export const isActive = (state: BaseState, b: Building): boolean =>
-  b.level > 0 && hasWater(state, b) && (b.kind !== 'holt' || otterHere(state))
+  b.level > 0 && !b.site?.repair && hasWater(state, b) && (b.kind !== 'holt' || otterHere(state))
 
-export const otterHere = (state: BaseState): boolean => state.damLevel >= BALANCE.otterFromDamLevel
+export const otterHere = (state: BaseState): boolean =>
+  state.place === 'valley' && state.damLevel >= BALANCE.otterFromDamLevel
 export const canalSpeed = (state: BaseState): number =>
-  BALANCE.canalSpeedBase + BALANCE.canalSpeedPerLevel * state.damLevel + BALANCE.otterSpeedPerHeart * state.hearts.otter
+  (BALANCE.canalSpeedBase + BALANCE.canalSpeedPerLevel * state.damLevel + BALANCE.otterSpeedPerHeart * state.hearts.otter) * (1 + bonus(state, 'canal'))
 
 /** Storage per good. Every barn adds its own space. */
 export const storageCap = (state: BaseState): number =>

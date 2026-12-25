@@ -1,7 +1,7 @@
 import { BALANCE } from './balance'
 import { canPay, covers, isFree, makeBuilding, pay, type BaseState, type Building } from './base'
 import { growFamily } from './beaver'
-import { BUILDINGS, DECOR, type BuildingKind, type DecorKind } from './catalog'
+import { BUILDINGS, DECOR, HOMES, type BuildingKind, type DecorKind } from './catalog'
 import type { Amounts } from './goods'
 import { FIRST_BUILD_ROW, sameTile, tileIndex, type Tile } from './map'
 
@@ -20,7 +20,9 @@ export function fits(state: BaseState, kind: BuildingKind, at: Tile, moving?: Bu
 
 export const countOf = (state: BaseState, kind: BuildingKind): number =>
   state.buildings.filter((b) => b.kind === kind).length
-export const limitOf = (state: BaseState, kind: BuildingKind): number => BUILDINGS[kind].limit[state.damLevel - 1] ?? 0
+/** Whether this can be built in this place at all. */
+export const belongs = (state: BaseState, kind: BuildingKind): boolean => BUILDINGS[kind].only?.includes(state.place) ?? true
+export const limitOf = (state: BaseState, kind: BuildingKind): number => !belongs(state, kind) ? 0 : BUILDINGS[kind].limit[state.damLevel - 1] ?? 0
 
 const tripsFor = (level: number): number => BALANCE.tripsBase + level * BALANCE.tripsPerLevel
 
@@ -70,11 +72,20 @@ export function clearTile(state: BaseState, tile: Tile): BaseState {
   return { ...state, trees: state.trees.filter((t) => !sameTile(t, tile)) }
 }
 
+/** Mark rock for the miners, or take the mark away. */
+export function markRock(state: BaseState, tile: Tile, mark: boolean): BaseState {
+  const index = tileIndex(tile)
+  if (state.rock[index] !== (mark ? 1 : 2)) return state
+  return { ...state, rock: state.rock.map((r, i) => (i === index ? (mark ? 2 : 1) : r)) }
+}
+
 /** Mutates the draft: the last trip is done, so the building gains its level. */
 export function finishSite(draft: BaseState, building: Building): void {
-  building.level++
+  const repaired = building.site?.repair
   building.site = null
-  if (building.kind === 'lodge') growFamily(draft, building)
+  if (repaired) return
+  building.level++
+  if (HOMES[building.kind]) growFamily(draft, building)
   // Nobody should end up inside a new building.
   for (const beaver of draft.beavers) {
     if (covers(building, { x: Math.round(beaver.x), y: Math.round(beaver.y) })) {

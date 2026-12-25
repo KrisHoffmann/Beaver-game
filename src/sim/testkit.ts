@@ -5,6 +5,8 @@ import { completePath, drawCanal, extendPath } from './canals'
 import { emptyStock, type Amounts } from './goods'
 import type { Tile } from './map'
 import { advance } from './advance'
+import { newRealm, put } from './realm'
+import { decodeSave, encodeSave } from './save'
 
 /** Helpers for tests. */
 export const t = (x: number, y: number): Tile => ({ x, y })
@@ -20,6 +22,9 @@ export const machinesOnly = (state: BaseState): BaseState => ({ ...state, beaver
 
 export const dig = (state: BaseState, ...points: Tile[]): BaseState =>
   drawCanal(state, completePath(state, points.reduce<Tile[]>((path, p) => extendPath(state, path, p), [])))
+
+/** Save a village and load it again. */
+export const reload = (state: BaseState, now: number): BaseState | undefined => decodeSave(encodeSave(put(newRealm(0), state)), now)?.places.valley
 
 /** Play on for a number of seconds, in live-sized pieces. */
 export function play(state: BaseState, seconds: number): BaseState {

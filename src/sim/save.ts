@@ -1,30 +1,68 @@
 import { BALANCE } from './balance'
-import { makeBuilding, newBase, type BaseState, type Building, type Canal, type Kitchen } from './base'
+import { isFree, makeBuilding, newBase, type BaseState, type Building, type Canal, type Kitchen } from './base'
 import { JOBS, growFamily, newBeaver, type Beaver } from './beaver'
-import { BUILDINGS, BUILDING_KINDS, DECOR_KINDS, FAMILY, type BuildingKind } from './catalog'
+import { CHARMS } from './charms'
+import { BUILDINGS, BUILDING_KINDS, DECOR_KINDS, FAMILY, HOMES, type BuildingKind } from './catalog'
 import { DISHES, FRIENDS, GOODS, RAW_GOODS, type RawGood } from './goods'
-import { COLS, DAM_LEFT, DAM_RIGHT, DAM_ROW, FIRST_BUILD_ROW, ROWS, WILD_TREES, isLand, sameTile, tileAt, type Dir } from './map'
+import { COLS, DAM_LEFT, DAM_RIGHT, DAM_ROW, FIRST_BUILD_ROW, ROWS, isLand, tileAt, type Dir } from './map'
+import { LANDS, PLACES, type PlaceId } from './lands'
+import { goTo, newRealm, type Realm } from './realm'
+import { TRADES, newShared, type Shared } from './village'
 
+const SPECIES = Object.values(HOMES)
 /** Raise this when the format changes, and convert older versions in `decodeSave`. */
-export const SAVE_VERSION = 3
+export const SAVE_VERSION = 4
 const MAX_STOCK = 9999
 
-export function encodeSave(state: BaseState): string {
-  return JSON.stringify({ version: SAVE_VERSION, state })
+export function encodeSave(realm: Realm): string {
+  return JSON.stringify({ version: SAVE_VERSION, realm })
 }
 
-/** Rebuilds a state from saved text. Returns null when it is not a usable save. */
-export function decodeSave(text: string, now: number): BaseState | null {
+/** Rebuilds all places from saved text. Returns null when it is not a usable save. */
+export function decodeSave(text: string, now: number): Realm | null {
   let file: unknown
   try {
     file = JSON.parse(text)
   } catch {
     return null
   }
-  if (!isRecord(file) || !isRecord(file.state)) return null
-  if (file.version === 1 || file.version === 2) return fromSmallMap(file.state, now)
-  return file.version === SAVE_VERSION ? read(file.state, now) : null
+  if (!isRecord(file)) return null
+  if (file.version === SAVE_VERSION) return isRecord(file.realm) ? readRealm(file.realm, now) : null
+  if (!isRecord(file.state)) return null
+  // Before version 4 there was only the valley.
+  const valley = file.version === 1 || file.version === 2 ? fromSmallMap(file.state, now) : file.version === 3 ? read(file.state, now, 'valley', newShared()) : null
+  return valley && { ...newRealm(now), places: { valley: file.version === 3 ? withHerbs(valley) : valley } }
 }
+
+function readRealm(saved: Record<string, unknown>, now: number): Realm | null {
+  const places = isRecord(saved.places) ? saved.places : {}
+  if (!isRecord(places.valley)) return null
+  const common = shared(places.valley.shared)
+  const valley = read(places.valley, now, 'valley', common)
+  if (!valley) return null
+  const realm: Realm = { ...newRealm(now), places: { valley }, carriedAt: number(saved.carriedAt, 0, now, now) }
+  for (const place of PLACES) {
+    const outpost = place !== 'valley' && isRecord(places[place]) ? read(places[place], now, place, common) : null
+    if (outpost) realm.places[place] = { ...outpost, hearts: valley.hearts }
+  }
+  return goTo(realm, PLACES.find((p) => p === saved.at) ?? 'valley')
+}
+
+function shared(value: unknown): Shared {
+  const from = isRecord(value) ? value : {}
+  const ids = (v: unknown) => list(v).filter((id): id is string => typeof id === 'string' && Object.hasOwn(CHARMS, id))
+  const offer = ids(from.offer).slice(0, 3)
+  return {
+    turn: whole(from.turn, 0, 1e9, 0),
+    guilds: amounts(TRADES, from.guilds, BALANCE.guild.most),
+    offer: offer.length ? offer : null,
+    charms: list(from.charms).filter(isRecord).flatMap((c) => ids([c.id]).map((id) => ({ id, left: c.left === null ? null : whole(c.left, 1, 99, 1) }))),
+  }
+}
+
+/** Herbs did not exist in older saves: let them grow where there is room. */
+const withHerbs = (state: BaseState): BaseState =>
+  ({ ...state, trees: [...state.trees, ...LANDS.valley.plants.filter((p) => p.kind === 'herb' && isFree(state, p)).map((p) => ({ ...p, regrow: 0 }))] })
 
 /** Versions 1 and 2 had a small fixed map. The goods and friendships move along; the village starts fresh. */
 function fromSmallMap(old: Record<string, unknown>, now: number): BaseState {
@@ -41,11 +79,22 @@ function fromSmallMap(old: Record<string, unknown>, now: number): BaseState {
   }
 }
 
-function read(saved: Record<string, unknown>, now: number): BaseState | null {
+function read(saved: Record<string, unknown>, now: number, place: PlaceId, common: Shared): BaseState | null {
   const fresh = newBase(now)
   const buildings = list(saved.buildings).map(building).filter((b) => b !== null)
   if (list(saved.canals).length !== COLS * ROWS || !buildings.some((b) => b.kind === 'barn')) return null
+  const land = LANDS[place]
+  const link = isRecord(saved.link) ? saved.link : null
+  const flow = isRecord(saved.flow) ? saved.flow : {}
+  const outpost = place !== 'valley'
   const state: BaseState = {
+    place,
+    shared: common,
+    rock: land.rock.map((r, i) => (r ? whole(list(saved.rock)[i], 0, 2, 1) : 0)),
+    link: outpost && link ? { kind: link.kind === 'road' ? 'road' : 'tunnel', level: whole(link.level, 1, BALANCE.outpost.tunnelCosts.length, 1) } : null,
+    flow: outpost ? Object.fromEntries(GOODS.flatMap((g) => (flow[g] === 'home' || flow[g] === 'out' ? [[g, flow[g]]] : []))) : {},
+    threat: outpost ? number(saved.threat, 1, BALANCE.outpost.threatSeconds, BALANCE.outpost.graceSeconds) : null,
+    hold: outpost ? whole(saved.hold, 1, BALANCE.outpost.hold, BALANCE.outpost.hold) : BALANCE.outpost.hold,
     damLevel: whole(saved.damLevel, 1, 3, 1),
     stock: amounts(GOODS, saved.stock, MAX_STOCK),
     hearts: amounts(FRIENDS, saved.hearts, BALANCE.maxHearts),
@@ -54,8 +103,10 @@ function read(saved: Record<string, unknown>, now: number): BaseState | null {
     buildings,
     beavers: list(saved.beavers).map(beaver).filter((b) => b !== null && buildings.some((h) => h.id === b.home)) as Beaver[],
     trees: list(saved.trees).filter(isRecord)
-      .map((t) => ({ x: whole(t.x, 0, COLS - 1, 0), y: whole(t.y, 0, ROWS - 1, 0), regrow: number(t.regrow, 0, 600, 0) }))
-      .filter((t) => WILD_TREES.some((w) => sameTile(w, t))),
+      .flatMap((t) => {
+        const plant = land.plants.find((p) => p.x === t.x && p.y === t.y)
+        return plant ? [{ ...plant, regrow: number(t.regrow, 0, 600, 0) }] : []
+      }),
     canals: list(saved.canals).map((c, i) => (isLand(tileAt(i)) ? canal(c) : null)),
     decor: fresh.decor.map((_, i) => DECOR_KINDS.find((k) => k === list(saved.decor)[i]) ?? null),
     leaks: list(saved.leaks).filter(isRecord).slice(0, BALANCE.maxLeaks)
@@ -72,7 +123,7 @@ function read(saved: Record<string, unknown>, now: number): BaseState | null {
   }
   // Ids must stay unique, and every lodge must have its family, whatever the save says.
   state.nextId = Math.max(state.nextId, ...[...state.buildings, ...state.beavers].map((o) => o.id + 1))
-  for (const lodge of state.buildings) if (lodge.kind === 'lodge' && lodge.level > 0) growFamily(state, lodge)
+  for (const lodge of state.buildings) if (HOMES[lodge.kind] && lodge.level > 0) growFamily(state, lodge)
   return state
 }
 
@@ -83,12 +134,12 @@ function building(value: unknown): Building | null {
   const { size, costs } = BUILDINGS[kind]
   const at = { x: whole(value.x, 0, COLS - size, 0), y: whole(value.y, FIRST_BUILD_ROW, ROWS - size, FIRST_BUILD_ROW) }
   const level = whole(value.level, 0, costs.length, 0)
-  const site = isRecord(value.site)
-    ? { trips: whole(value.site.trips, 1, 20, 3), done: whole(value.site.done, 0, 19, 0) }
+  const site: Building['site'] = isRecord(value.site)
+    ? { trips: whole(value.site.trips, 1, 20, 3), done: whole(value.site.done, 0, 19, 0), ...(value.site.repair === true ? { repair: true } : {}) }
     : level === 0 ? { trips: 1, done: 0 } : null
   return {
     ...makeBuilding(whole(value.id, 1, 1e9, 1), kind, at, level),
-    site: level < costs.length ? site : null,
+    site: level < costs.length || site?.repair ? site : null,
     input: whole(value.input, 0, BALANCE.sawInputBuffer, 0),
     output: whole(value.output, 0, BALANCE.outputBuffer, 0),
     passing: list(value.passing).filter(isRaw).slice(0, BALANCE.passBuffer),
@@ -103,12 +154,14 @@ function beaver(value: unknown): Beaver | null {
   const at = { x: number(value.x, 0, COLS - 1, 20), y: number(value.y, DAM_ROW + 1, ROWS - 1, 13) }
   const resident = FAMILY[0]![0]!
   const carry = isRecord(value.carry) ? value.carry : null
-  const good = carry?.good === 'log' || carry?.good === 'stone' ? carry.good : null
+  const good = GOODS.find((g) => g === carry?.good)
   const count = whole(carry?.count, 0, 20, 0)
   const base = newBeaver(whole(value.id, 1, 1e9, 1), whole(value.home, 1, 1e9, 1), at, resident)
   return {
     ...base,
     name: typeof value.name === 'string' ? value.name.replace(/[^\p{L} '-]/gu, '').slice(0, 16) || base.name : base.name,
+    species: SPECIES.find((k) => k === value.species) ?? 'beaver',
+    practice: Object.fromEntries(TRADES.flatMap((t) => { const n = whole(isRecord(value.practice) ? value.practice[t] : 0, 0, 1e9, 0); return n ? [[t, n]] : [] })),
     grown: value.grown !== false,
     job: JOBS.find((j) => j === value.job) ?? 'helper',
     carry: good && count > 0 ? { good, count } : null,

@@ -1,5 +1,6 @@
 import { BALANCE } from './balance'
 import { canPay, otterHere, pay, type BaseState } from './base'
+import { bonus } from './village'
 import { FAVOURITE, type Dish, type Friend } from './goods'
 
 // Like the other actions, these return the same state when the action is not possible.
@@ -33,7 +34,7 @@ export function stepKitchen(draft: BaseState, seconds: number): void {
   const { kitchen } = draft
   if (!kitchen.cooking) return
   const level = draft.buildings.find((b) => b.kind === 'kitchen')?.level ?? 1
-  kitchen.secondsLeft = Math.max(0, kitchen.secondsLeft - seconds * (1 + BALANCE.machineSpeedPerLevel * (level - 1)))
+  kitchen.secondsLeft = Math.max(0, kitchen.secondsLeft - seconds * (1 + bonus(draft, 'cook')) * (1 + BALANCE.machineSpeedPerLevel * (level - 1)))
   if (kitchen.secondsLeft > 0) return
   kitchen.ready = kitchen.cooking
   kitchen.cooking = null

@@ -5,10 +5,11 @@ import { canPay, canalSpeed, hasWater, newBase, raiseDam, storageCap } from './b
 import { clearTile } from './build'
 import { extendPath } from './canals'
 import { collectDish, cook, feed } from './kitchen'
-import { BOULDERS, WILD_TREES, tileIndex } from './map'
-import { decodeSave, encodeSave } from './save'
+import { LANDS } from './lands'
+import { tileIndex } from './map'
+import { decodeSave } from './save'
 import { connections, missing } from './status'
-import { dig, machinesOnly, play, t, village } from './testkit'
+import { dig, machinesOnly, play, reload, t, village } from './testkit'
 
 // Nursery (17,16) > sawmill (17,18) > barn (21,14)
 const chain = () => {
@@ -25,8 +26,8 @@ describe('canals', () => {
   })
   it('stop at rocks and trees, and cannot start on the pond', () => {
     const base = newBase(0)
-    expect(extendPath(base, [t(13, 14)], BOULDERS[0]!)).toHaveLength(1)
-    expect(extendPath(base, [], WILD_TREES[0]!)).toEqual([])
+    expect(extendPath(base, [t(13, 14)], LANDS.valley.deposits[0]!)).toHaveLength(1)
+    expect(extendPath(base, [], LANDS.valley.plants[0]!)).toEqual([])
     expect(extendPath(base, [], t(20, 3))).toEqual([])
   })
   it('can be drawn backwards or just beside a machine', () => {
@@ -126,7 +127,7 @@ describe('kitchen and friendship', () => {
 describe('saving', () => {
   it('keeps the village; beavers only choose a new task', () => {
     const state = play({ ...chain(), beavers: newBase(0).beavers, damLevel: 2 }, 50)
-    const loaded = decodeSave(encodeSave(state), state.updatedAt)
+    const loaded = reload(state, state.updatedAt)
     const calm = { path: [], task: null, work: 0, rest: 0, carry: expect.anything() }
     expect(loaded).toEqual({ ...state, beavers: state.beavers.map((b) => ({ ...b, ...calm, carry: b.carry?.count ? b.carry : null })) })
   })
@@ -135,13 +136,14 @@ describe('saving', () => {
       expect(decodeSave(bad, 0)).toBeNull()
     }
     const odd = { ...newBase(0), stock: { ...newBase(0).stock, plank: -5 }, damLevel: 40, beavers: [], updatedAt: 9e15 }
-    const fixed = decodeSave(encodeSave(odd), 1000)
+    const fixed = reload(odd, 1000)
     expect(fixed).toMatchObject({ stock: { plank: 0 }, damLevel: 3, updatedAt: 1000 })
     expect(fixed?.beavers).toHaveLength(1)
+    expect(reload({ ...newBase(0), rock: [1, 2] }, 0)?.rock).toEqual([])
   })
   it('moves goods, dam and friendships over from the first small map', () => {
     const old = { damLevel: 2, stock: { log: 7, plank: 31, pie: 1 }, hearts: { beaver: 1, otter: 3 }, otterMet: true }
-    expect(decodeSave(JSON.stringify({ version: 2, state: old }), 0)).toMatchObject({
+    expect(decodeSave(JSON.stringify({ version: 2, state: old }), 0)?.places.valley).toMatchObject({
       damLevel: 2, otterMet: true, stock: { plank: 31, pie: 1 }, hearts: { village: 1, otter: 3 },
     })
   })

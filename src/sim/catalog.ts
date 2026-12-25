@@ -1,7 +1,8 @@
 import type { Amounts } from './goods'
+import type { PlaceId } from './lands'
 
-export type BuildingKind = 'lodge' | 'barn' | 'sawmill' | 'nursery' | 'berries' | 'kitchen' | 'tower' | 'holt'
-export type DecorKind = 'path' | 'fence' | 'wall' | 'gate' | 'lantern' | 'flowers'
+export type BuildingKind = 'lodge' | 'burrow' | 'stable' | 'den' | 'barn' | 'sawmill' | 'nursery' | 'berries' | 'kitchen' | 'tower' | 'guild' | 'holt' | 'walrus'
+export type DecorKind = 'path' | 'fence' | 'wall' | 'ironwall' | 'gate' | 'lantern' | 'flowers'
 
 export interface BuildingInfo {
   /** Width and depth in tiles. */
@@ -10,34 +11,43 @@ export interface BuildingInfo {
   costs: Amounts[]
   /** How many you may have, per dam level. */
   limit: [number, number, number]
+  /** Where it can be built. Everywhere when left out. */
+  only?: PlaceId[]
 }
 
 export const BUILDINGS: Record<BuildingKind, BuildingInfo> = {
   lodge: {
     size: 2,
-    costs: [{ log: 20, stone: 10 }, { stone: 20, plank: 3 }, { stone: 30, plank: 15 }, { stone: 45, plank: 30 }, { stone: 80, plank: 60 }],
-    limit: [1, 2, 4],
+    costs: [{ log: 20, stone: 10 }, { stone: 20, plank: 3 }, { stone: 30, plank: 15 }, { stone: 45, plank: 30 }, { stone: 80, plank: 60 }, { iron: 40, gold: 30, plank: 60 }],
+    limit: [2, 4, 8],
   },
-  barn: { size: 2, costs: [{ log: 20 }, { log: 30, stone: 25 }, { plank: 50, stone: 60 }], limit: [1, 1, 2] },
+  // Homes of other animals. Their families grow just like those of the beavers.
+  burrow: { size: 2, costs: [{ stone: 25, log: 15 }, { stone: 30, iron: 5 }, { iron: 20, plank: 15 }, { iron: 30, gold: 10 }, { gold: 25, plank: 40 }, { crystal: 20, gold: 30 }], limit: [1, 3, 5], only: ['cave'] },
+  stable: { size: 2, costs: [{ log: 25, herb: 8 }, { plank: 15, herb: 15 }, { plank: 25, iron: 10 }, { plank: 40, gold: 10 }, { gold: 25, herb: 40 }, { crystal: 20, herb: 50 }], limit: [1, 3, 5], only: ['snow'] },
+  den: { size: 2, costs: [{ stone: 40, clam: 10 }, { stone: 40, clam: 20 }, { iron: 25, clam: 20 }, { iron: 40, gold: 15 }, { gold: 35, clam: 40 }, { crystal: 25, gold: 40 }], limit: [1, 2, 4], only: ['snow'] },
+  barn: { size: 2, costs: [{ log: 20 }, { log: 30, stone: 25 }, { plank: 50, stone: 60 }, { iron: 50, plank: 100, stone: 100 }], limit: [1, 2, 3] },
   sawmill: { size: 2, costs: [{ log: 12 }, { log: 20, stone: 20 }, { plank: 30, stone: 40 }], limit: [1, 2, 3] },
-  nursery: { size: 1, costs: [{ log: 6 }, { plank: 8, stone: 6 }, { plank: 20, stone: 16 }], limit: [2, 4, 6] },
-  berries: { size: 1, costs: [{ log: 5, plank: 2 }, { plank: 8, stone: 6 }, { plank: 20, stone: 16 }], limit: [0, 2, 4] },
-  kitchen: { size: 2, costs: [{ plank: 12, stone: 12 }, { plank: 25, stone: 25 }, { plank: 50, stone: 50 }], limit: [0, 1, 1] },
-  tower: { size: 1, costs: [{ log: 10, stone: 10 }, { plank: 15, stone: 20 }, { plank: 35, stone: 45 }], limit: [1, 3, 5] },
+  nursery: { size: 1, costs: [{ log: 6 }, { plank: 8, stone: 6 }, { plank: 20, stone: 16 }], limit: [2, 4, 6], only: ['valley'] },
+  berries: { size: 1, costs: [{ log: 5, plank: 2 }, { plank: 8, stone: 6 }, { plank: 20, stone: 16 }], limit: [0, 2, 4], only: ['valley'] },
+  kitchen: { size: 2, costs: [{ plank: 12, stone: 12 }, { plank: 25, stone: 25 }, { plank: 50, stone: 50 }], limit: [0, 1, 1], only: ['valley'] },
+  tower: { size: 1, costs: [{ log: 10, stone: 10 }, { plank: 15, stone: 20 }, { plank: 35, stone: 45 }, { iron: 40, crystal: 12, stone: 60 }], limit: [2, 5, 9] },
+  guild: { size: 2, costs: [{ plank: 25, stone: 35 }, { iron: 20, plank: 40 }, { gold: 25, iron: 40, plank: 60 }], limit: [0, 1, 1], only: ['valley'] },
   // Olive's home stands there from the start.
   holt: { size: 1, costs: [{}], limit: [0, 0, 0] },
+  walrus: { size: 1, costs: [{}], limit: [0, 0, 0] },
 }
 
 export const DECOR: Record<DecorKind, Amounts> = {
   path: { stone: 1 },
   fence: { log: 1 },
   wall: { stone: 3 },
+  ironwall: { stone: 3, iron: 2 },
   gate: { plank: 2, stone: 2 },
   lantern: { plank: 2, stone: 2 },
   flowers: { log: 1 },
 }
 /** How many bites it takes to break through. Beavers walk through gates, foxes do not. */
-export const BARRIERS: Partial<Record<DecorKind, number>> = { fence: 6, gate: 14, wall: 24 }
+export const BARRIERS: Partial<Record<DecorKind, number>> = { fence: 6, gate: 14, wall: 24, ironwall: 60 }
 export const DECOR_KINDS = Object.keys(DECOR) as DecorKind[]
 export const BUILDING_KINDS = Object.keys(BUILDINGS) as BuildingKind[]
 
@@ -53,5 +63,10 @@ export const FAMILY: readonly (readonly Resident[])[] = [
   [adult(1), baby],
   [adult(2), baby],
   [adult(2), adult(1), baby],
-  [adult(3), adult(2), adult(1)],
+  [adult(3), adult(2), adult(1), baby],
+  [adult(3), adult(3), adult(2), adult(1), baby],
 ]
+
+export type Species = 'beaver' | 'mole' | 'yak' | 'bear'
+/** Which animals live in which building. */
+export const HOMES: Partial<Record<BuildingKind, Species>> = { lodge: 'beaver', burrow: 'mole', stable: 'yak', den: 'bear' }

@@ -1,11 +1,14 @@
 import { BALANCE } from './balance'
-import { covers, storageCap, type BaseState } from './base'
-import type { Beaver } from './beaver'
-import { BARRIERS, BUILDINGS } from './catalog'
+import { storageCap, type BaseState } from './base'
+import { drawCards } from './charms'
+import { stepGuard, stepTowers } from './defence'
+import { chaseOff, route, stepFox } from './foxes'
 import { GOODS, type Amounts, type Good } from './goods'
-import { COLS, DAM_ROW, ROWS, tileIndex, type Tile } from './map'
+import type { PlaceId } from './lands'
+import { COLS, DAM_ROW, ROWS, tileAt, tileIndex, type Tile } from './map'
 import { random } from './random'
-import { beside, findPath } from './walk'
+import { bonus } from './village'
+import { findPath } from './walk'
 
 export interface Fox extends Tile {
   id: number
@@ -48,6 +51,8 @@ export interface Raid {
 
 export interface NightReport {
   won: boolean
+  /** Buildings that need repair. */
+  damaged: number
   chased: number
   total: number
   stolen: Amounts
@@ -56,26 +61,48 @@ export interface NightReport {
 
 const R = BALANCE.raid
 
+/** Who raids each place, compared with the foxes of the valley. */
+export const RAIDERS: Record<PlaceId, { health: number; speed: number; extra: number; reward: Amounts; rewardPerNight: Amounts }> = {
+  valley: { health: 1, speed: 1, extra: 0, reward: { plank: 6, stone: 8 }, rewardPerNight: { plank: 2, stone: 3 } },
+  cave: { health: 1.6, speed: 0.85, extra: 1, reward: { iron: 10, stone: 10 }, rewardPerNight: { iron: 3, stone: 3 } },
+  snow: { health: 2.4, speed: 1.15, extra: 1, reward: { gold: 10, herb: 10 }, rewardPerNight: { gold: 3, herb: 3 } },
+}
+
 /** The foxes find the village once the first family has settled. */
 export const foxesKnow = (state: BaseState): boolean =>
-  state.nights > 0 || state.damLevel > 1 || state.buildings.some((b) => b.kind === 'lodge' && b.level > 1)
+  state.place !== 'valley' || state.nights > 0 || state.damLevel > 1 || state.buildings.some((b) => b.kind === 'lodge' && b.level > 1)
 
-export const packSize = (nights: number): number => Math.min(R.mostFoxes, R.foxes + nights * R.foxesPerNight)
+export const packSize = ({ nights, place }: Pick<BaseState, 'nights' | 'place'>): number =>
+  Math.min(R.mostFoxes, R.foxes + RAIDERS[place].extra + nights * R.foxesPerNight)
 export const chiefComes = (nights: number): boolean => (nights + 1) % R.chiefEvery === 0
-export const rewardFor = (nights: number): Amounts =>
-  Object.fromEntries(Object.entries(R.reward).map(([good, n]) => [good, n + nights * (R.rewardPerNight[good as Good] ?? 0)]))
+export const rewardFor = (state: BaseState): Amounts => {
+  const { reward, rewardPerNight } = RAIDERS[state.place]
+  const more = 1 + bonus(state, 'reward')
+  return Object.fromEntries(Object.entries(reward).map(([good, n]) => [good, Math.round((n + state.nights * (rewardPerNight[good as Good] ?? 0)) * more)]))
+}
 
 /** The player lets night fall. */
 export function startRaid(state: BaseState): BaseState {
   if (state.raid || !foxesKnow(state)) return state
-  const total = packSize(state.nights)
-  const raid: Raid = { foxes: [], shots: [], waiting: total, total, spawnIn: 2, chased: 0, stolen: {}, bites: {}, guards: {} }
-  // Everybody drops their work and comes home.
-  return { ...state, raid, report: null, beavers: state.beavers.map((b) => ({ ...b, task: null, path: [], work: 0, rest: 0 })) }
+  const draft = { ...state, beavers: state.beavers.map((b) => ({ ...b })) }
+  begin(draft)
+  return draft
+}
+
+/** Mutates the draft. Everybody drops their work and comes home. */
+function begin(draft: BaseState): void {
+  const total = packSize(draft)
+  draft.raid = { foxes: [], shots: [], waiting: total, total, spawnIn: 2, chased: 0, stolen: {}, bites: {}, guards: {} }
+  draft.report = null
+  for (const b of draft.beavers) Object.assign(b, { task: null, path: [], work: 0, rest: 0 })
 }
 
 /** One step of a night. Mutates the draft. */
 export function stepRaid(draft: BaseState, seconds: number): void {
+  if (!draft.raid && draft.threat !== null) {
+    draft.threat -= seconds
+    if (draft.threat <= 0) begin(draft)
+  }
   const { raid } = draft
   if (!raid) return
   raid.spawnIn -= seconds
@@ -94,17 +121,33 @@ function spawn(draft: BaseState, raid: Raid): void {
   raid.spawnIn = Math.max(R.leastBetween, R.secondsBetween - draft.nights * R.secondsLessPerNight)
   raid.waiting--
   const chief = raid.waiting === 0 && chiefComes(draft.nights)
-  const health = R.health * R.healthGrowth ** draft.nights * (chief ? R.chiefHealth : 1)
-  const side = Math.floor(random(draft) * 3)
-  const along = random(draft)
-  const edge = side === 2
-    ? { x: Math.floor(4 + along * (COLS - 8)), y: ROWS - 1 }
-    : { x: side ? COLS - 1 : 0, y: Math.floor(DAM_ROW + 4 + along * (ROWS - DAM_ROW - 6)) }
-  // Trees can fill the edge itself: start on the nearest open ground.
-  const den = nearestOpen(draft, edge)
+  const health = R.health * RAIDERS[draft.place].health * R.healthGrowth ** draft.nights * (chief ? R.chiefHealth : 1) * (1 - bonus(draft, 'calm'))
+  const den = draft.rock.length ? darkCorner(draft) : nearestOpen(draft, edgeTile(draft))
   raid.foxes.push({ id: draft.nextId++, chief, health, full: health, den, x: den.x, y: den.y, path: route(draft, den), phase: 'in', work: 0, loot: null })
 }
 
+/** A walled road keeps one side of the outpost closed. */
+function edgeTile(draft: BaseState): Tile {
+  const side = draft.link?.kind === 'road' ? 1 + Math.floor(random(draft) * 2) : Math.floor(random(draft) * 3)
+  const along = random(draft)
+  return side === 2
+    ? { x: Math.floor(4 + along * (COLS - 8)), y: ROWS - 1 }
+    : { x: side ? COLS - 1 : 0, y: Math.floor(DAM_ROW + 4 + along * (ROWS - DAM_ROW - 6)) }
+}
+
+/** In the cave they come out of the deepest tunnels that were dug. */
+function darkCorner(draft: BaseState): Tile {
+  const open = draft.rock.flatMap((r, i) => (r === 0 && i >= (DAM_ROW + 1) * COLS && !draft.decor[i] && !draft.canals[i] ? [tileAt(i)] : []))
+  let best = { tile: { x: 13, y: 12 }, length: 0 }
+  for (let i = 0; i < 12; i++) {
+    const tile = open[Math.floor(random(draft) * open.length)]!
+    const { length } = route(draft, tile)
+    if (length > best.length) best = { tile, length }
+  }
+  return best.tile
+}
+
+/** Trees can fill the edge itself: start on the nearest open ground. */
 function nearestOpen(draft: BaseState, edge: Tile): Tile {
   for (let r = 0; r < 12; r++) for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) {
     const tile = { x: edge.x + dx, y: edge.y + dy }
@@ -114,133 +157,28 @@ function nearestOpen(draft: BaseState, edge: Tile): Tile {
   return edge
 }
 
-function route(draft: BaseState, from: Tile): Tile[] {
-  const barns = draft.buildings.filter((b) => b.kind === 'barn' && b.level > 0)
-  return findPath(draft, from, (t) => barns.some((b) => beside(b, BUILDINGS.barn.size, t)), true) ?? []
-}
-
-function stepFox(draft: BaseState, raid: Raid, fox: Fox, seconds: number): void {
-  if (fox.phase === 'steal') {
-    fox.work += seconds
-    if (fox.work < R.stealSeconds) return
-    fox.loot = grab(draft, fox.chief ? R.loot * 3 : R.loot)
-    if (fox.loot) raid.stolen[fox.loot.good] = (raid.stolen[fox.loot.good] ?? 0) + fox.loot.count
-    fox.phase = 'out'
-    fox.work = 0
-    fox.path = findPath(draft, fox, (t) => t.x === fox.den.x && t.y === fox.den.y, true) ?? []
-    return
-  }
-  const next = fox.path[0]
-  if (!next) {
-    if (fox.phase === 'in') {
-      fox.phase = 'steal'
-      fox.work = 0
-    }
-    return
-  }
-  const index = tileIndex(next)
-  const strength = BARRIERS[draft.decor[index]!]
-  if (strength) {
-    fox.work += seconds
-    if (fox.work < R.biteSeconds) return
-    fox.work = 0
-    raid.bites[index] = (raid.bites[index] ?? 0) + (fox.chief ? 3 : 1)
-    if (raid.bites[index]! < strength) return
-    draft.decor[index] = null
-    delete raid.bites[index]
-    return
-  }
-  // The player built something in the way: look for another route.
-  if (draft.buildings.some((b) => covers(b, next))) {
-    fox.path = fox.phase === 'in' ? route(draft, fox) : (findPath(draft, fox, (t) => t.x === fox.den.x && t.y === fox.den.y, true) ?? [])
-    return
-  }
-  const swims = draft.canals[tileIndex({ x: Math.round(fox.x), y: Math.round(fox.y) })]
-  if (stride(fox, next, R.speed * (swims ? R.swimSpeed : 1) * (fox.chief ? 0.8 : 1) * seconds)) fox.path.shift()
-}
-
-/** Move towards a tile. True on arrival. */
-function stride(who: Tile, to: Tile, distance: number): boolean {
-  const [dx, dy] = [to.x - who.x, to.y - who.y]
-  const left = Math.hypot(dx, dy)
-  const part = left <= distance ? 1 : distance / left
-  who.x += dx * part
-  who.y += dy * part
-  return part === 1
-}
-
-/** Foxes take whatever there is most of. */
-function grab(draft: BaseState, most: number): Fox['loot'] {
-  const good = GOODS.reduce((best, g) => (draft.stock[g] > draft.stock[best] ? g : best))
-  const count = Math.min(most, draft.stock[good])
-  if (count === 0) return null
-  draft.stock[good] -= count
-  return { good, count }
-}
-
-function chaseOff(draft: BaseState, raid: Raid, fox: Fox): void {
-  raid.chased++
-  if (!fox.loot) return
-  const { good, count } = fox.loot
-  draft.stock[good] += count
-  raid.stolen[good] = raid.stolen[good]! - count
-}
-
-const gap = (a: Tile, b: Tile): number => Math.hypot(a.x - b.x, a.y - b.y)
-
-function stepGuard(draft: BaseState, raid: Raid, guard: Beaver, seconds: number): void {
-  const G = BALANCE.guard
-  const own = (raid.guards[guard.id] ??= { wait: 0, bruises: 0 })
-  own.wait = Math.max(0, own.wait - seconds)
-  const fox = raid.foxes.reduce<Fox | null>((best, f) => (f.health > 0 && (!best || gap(guard, f) < gap(guard, best)) ? f : best), null)
-  if (!fox) return
-  if (gap(guard, fox) <= G.reach) {
-    guard.path = []
-    if (own.wait > 0) return
-    own.wait = G.seconds
-    fox.health -= G.damage + G.damagePerTier * (guard.tier - 1)
-    // Foxes fight back. A guard that has had enough sits down for a while.
-    own.bruises += fox.chief ? 2 : 1
-    if (own.bruises < G.bruises + G.bruisesPerTier * (guard.tier - 1)) return
-    own.bruises = 0
-    guard.rest = G.dizzySeconds
-    return
-  }
-  if (own.wait <= 0 || guard.path.length === 0) {
-    guard.path = findPath(draft, guard, (t) => gap(t, fox) <= G.reach * 0.8) ?? []
-    own.wait = 0.5
-  }
-  const next = guard.path[0]
-  if (next && stride(guard, next, BALANCE.walkSpeed * G.speed * seconds)) guard.path.shift()
-}
-
-function stepTowers(draft: BaseState, raid: Raid, seconds: number): void {
-  const T = BALANCE.tower
-  for (const shot of raid.shots) {
-    shot.flown += seconds / T.flightSeconds
-    const fox = raid.foxes.find((f) => f.id === shot.fox)
-    if (shot.flown >= 1 && fox) fox.health -= shot.damage
-  }
-  raid.shots = raid.shots.filter((s) => s.flown < 1)
-  for (const tower of draft.buildings) {
-    if (tower.kind !== 'tower' || tower.level === 0) continue
-    tower.work = Math.max(0, tower.work - seconds)
-    if (tower.work > 0) continue
-    // Aim at the fox that has come furthest.
-    const near = raid.foxes.filter((f) => f.health > 0 && gap(tower, f) <= T.range[tower.level - 1]!)
-    const fox = near.sort((a, b) => a.path.length - b.path.length)[0]
-    if (!fox) continue
-    tower.work = T.seconds
-    raid.shots.push({ tower: tower.id, fox: fox.id, damage: T.damage[tower.level - 1]!, flown: 0 })
-  }
-}
-
 function finish(draft: BaseState, raid: Raid): void {
   const won = raid.chased >= raid.total * R.winShare
-  const reward = won ? rewardFor(draft.nights) : {}
+  const reward = won ? rewardFor(draft) : {}
   const cap = storageCap(draft)
   for (const good of GOODS) draft.stock[good] = Math.max(draft.stock[good], Math.min(cap, draft.stock[good] + (reward[good] ?? 0)))
-  draft.report = { won, chased: raid.chased, total: raid.total, stolen: raid.stolen, reward }
-  if (won) draft.nights++
+  const { shared } = draft
+  if (won) {
+    if (chiefComes(draft.nights)) shared.offer ??= drawCards(draft, draft.nights)
+    shared.charms = shared.charms.flatMap((c) => (c.left === null ? [c] : c.left > 1 ? [{ ...c, left: c.left - 1 }] : []))
+    shared.turn++
+    draft.nights++
+  }
+  if (draft.place !== 'valley') draft.hold = won ? BALANCE.outpost.hold : draft.hold - 1
+  if (draft.threat !== null) draft.threat = BALANCE.outpost.threatSeconds
+  draft.report = { won, damaged: won ? 0 : damage(draft), chased: raid.chased, total: raid.total, stolen: raid.stolen, reward }
   draft.raid = null
+}
+
+/** After a lost night one or two buildings need repair. Nothing is ever lost for good. */
+function damage(draft: BaseState): number {
+  const sound = draft.buildings.filter((b) => b.level > 0 && !b.site && !['barn', 'holt', 'walrus'].includes(b.kind))
+  const hit = sound.filter((_, i) => i === Math.floor(random(draft) * sound.length) || random(draft) < 0.2).slice(0, 2)
+  for (const b of hit) b.site = { done: 0, trips: 2, repair: true }
+  return hit.length
 }

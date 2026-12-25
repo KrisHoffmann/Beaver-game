@@ -17,6 +17,11 @@ export const RECIPES: Record<Building['kind'], Recipe> = {
   kitchen: { takes: [], makes: [] },
   lodge: { takes: [], makes: [] },
   tower: { takes: [], makes: [] },
+  guild: { takes: [], makes: [] },
+  burrow: { takes: [], makes: [] },
+  stable: { takes: [], makes: [] },
+  den: { takes: [], makes: [] },
+  walrus: { takes: [], makes: ['clam'] },
 }
 
 export interface Door {

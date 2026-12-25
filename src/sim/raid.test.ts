@@ -4,8 +4,7 @@ import type { BaseState } from './base'
 import { BARRIERS } from './catalog'
 import { tileIndex } from './map'
 import { chiefComes, packSize, rewardFor, startRaid } from './raid'
-import { decodeSave, encodeSave } from './save'
-import { play, t, village } from './testkit'
+import { play, reload, t, village } from './testkit'
 import { findPath } from './walk'
 
 const goods = { log: 40, plank: 30, stone: 30 }
@@ -47,9 +46,10 @@ describe('a night', () => {
     expect(play(startRaid(ready([], true)), 90).report?.chased).toBeGreaterThan(0)
   })
   it('gets harder, with a chief every fifth night', () => {
-    expect(packSize(6)).toBeGreaterThan(packSize(0))
+    const at = (nights: number) => ({ ...ready(), nights })
+    expect(packSize(at(6))).toBeGreaterThan(packSize(at(0)))
     expect([3, 4, 5].map(chiefComes)).toEqual([false, true, false])
-    expect(rewardFor(4).stone).toBeGreaterThan(rewardFor(0).stone!)
+    expect(rewardFor(at(4)).stone).toBeGreaterThan(rewardFor(at(0)).stone!)
     expect(play({ ...startRaid({ ...ready(towers), nights: 14 }) }, 150).report?.chased).toBeLessThan(16)
   })
   it('gives stolen goods back when the thief is caught', () => {
@@ -73,7 +73,7 @@ describe('a night', () => {
     expect(advance(ticked, 20_000)).toEqual(advance(start, 20_000))
   })
   it('keeps count of nights in the save', () => {
-    expect(decodeSave(encodeSave({ ...ready(), nights: 7 }), 0)?.nights).toBe(7)
+    expect(reload({ ...ready(), nights: 7 }, 0)?.nights).toBe(7)
   })
 })
 
