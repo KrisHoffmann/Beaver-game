@@ -1,6 +1,8 @@
 import { BALANCE } from './balance'
-import { GOODS, emptyStock, type Amounts, type Animal, type Dish, type Good, type RawGood } from './goods'
-import { COLS, DAM_ROW, HUT_TILE, ROWS, buildingAt, tileAt, type BuildingKind, type Dir, type Tile } from './map'
+import { BUILDINGS, type BuildingKind, type DecorKind } from './catalog'
+import { GOODS, emptyStock, type Amounts, type Dish, type Friend, type Good, type RawGood } from './goods'
+import { BOULDERS, COLS, DAM_LEFT, DAM_RIGHT, DAM_ROW, ROWS, WILD_TREES, isLand, sameTile, tileIndex, type Dir, type Tile } from './map'
+import { newBeaver, type Beaver } from './beaver'
 
 export interface FloatingItem {
   kind: RawGood
@@ -17,9 +19,13 @@ export interface Canal {
   item: FloatingItem | null
 }
 
-export interface Building {
+export interface Building extends Tile {
+  id: number
   kind: BuildingKind
-  tile: Tile
+  /** 0 while it is being built for the first time. */
+  level: number
+  /** Building work in progress: trips with material done, out of the total. */
+  site: { done: number; trips: number } | null
   /** Logs waiting to be sawn. */
   input: number
   /** Finished items waiting for room on a canal. */
@@ -28,19 +34,22 @@ export interface Building {
   passing: RawGood[]
   /** Seconds of work done on the current item. */
   work: number
-  /** Next side to try, so several outgoing canals take turns. */
-  nextSide: Dir
+  /** Next exit to try, so several outgoing canals take turns. */
+  nextExit: number
 }
 
 export interface Leak {
   /** Column of the dam. */
   x: number
-  /** Seconds of repair work done. */
   repaired: number
 }
 
+export interface Tree extends Tile {
+  /** Seconds until it has grown back; 0 when it can be felled. */
+  regrow: number
+}
+
 export interface Kitchen {
-  built: boolean
   cooking: Dish | null
   secondsLeft: number
   /** Finished dish on the windowsill, waiting to be picked up. */
@@ -50,70 +59,102 @@ export interface Kitchen {
 export interface BaseState {
   damLevel: number
   stock: Record<Good, number>
-  hearts: Record<Animal, number>
+  hearts: Record<Friend, number>
   otterMet: boolean
   kitchen: Kitchen
-  /** Indexed by `tileIndex`. */
-  canals: (Canal | null)[]
   buildings: Building[]
+  beavers: Beaver[]
+  trees: Tree[]
+  /** Both indexed by `tileIndex`. */
+  canals: (Canal | null)[]
+  decor: (DecorKind | null)[]
   leaks: Leak[]
   nextLeakIn: number
-  hutLevel: number
-  /** Repair beaver's position, in tiles. */
-  beaver: Tile
-  /** State of the random generator, so a replay gives the same leaks. */
+  nextId: number
+  /** State of the random generator, so a replay gives the same result. */
   seed: number
   /** Epoch milliseconds up to which this state has been simulated. */
   updatedAt: number
 }
 
+export const makeBuilding = (id: number, kind: BuildingKind, tile: Tile, level: number): Building => ({
+  id, kind, x: tile.x, y: tile.y, level, site: null, input: 0, output: 0, passing: [], work: 0, nextExit: 0,
+})
+
 export function newBase(now: number, seed = 1): BaseState {
-  const tiles = Array.from({ length: COLS * ROWS }, (_, i) => tileAt(i))
   return {
     damLevel: 1,
-    stock: emptyStock(),
-    hearts: { beaver: 0, otter: 0 },
+    stock: { ...emptyStock(), ...BALANCE.startStock },
+    hearts: { village: 0, otter: 0 },
     otterMet: false,
-    kitchen: { built: false, cooking: null, secondsLeft: 0, ready: null },
-    canals: tiles.map(() => null),
-    buildings: tiles.flatMap((tile) => {
-      const kind = buildingAt(tile)
-      return kind ? [{ kind, tile, input: 0, output: 0, passing: [], work: 0, nextSide: 0 as Dir }] : []
-    }),
+    kitchen: { cooking: null, secondsLeft: 0, ready: null },
+    buildings: [
+      makeBuilding(1, 'lodge', { x: 17, y: 11 }, 1),
+      makeBuilding(2, 'barn', { x: 21, y: 14 }, 1),
+      makeBuilding(3, 'holt', { x: 26, y: 10 }, 1),
+    ],
+    beavers: [newBeaver(4, 1, { x: 18, y: 13 }, { grown: true, tier: 1 })],
+    trees: WILD_TREES.map((t) => ({ ...t, regrow: 0 })),
+    canals: Array.from({ length: COLS * ROWS }, () => null),
+    decor: Array.from({ length: COLS * ROWS }, () => null),
     leaks: [],
-    nextLeakIn: BALANCE.leakEverySeconds[0],
-    hutLevel: 1,
-    beaver: { ...HUT_TILE },
+    nextLeakIn: BALANCE.leakEverySeconds[0]!,
+    nextId: 5,
     seed,
     updatedAt: now,
   }
 }
 
-/** A higher dam pushes water further down the valley; open leaks take some of it back. */
-export function hasWater(state: BaseState, tile: Tile): boolean {
-  const full = BALANCE.canalReach[state.damLevel - 1] ?? 0
-  const reach = Math.max(BALANCE.minReach, full - state.leaks.length * BALANCE.leakRows)
-  return tile.y > DAM_ROW && tile.y <= DAM_ROW + reach
+export const covers = (b: Building, { x, y }: Tile): boolean => {
+  const { size } = BUILDINGS[b.kind]
+  return x >= b.x && x < b.x + size && y >= b.y && y < b.y + size
 }
+export const buildingOn = (state: BaseState, tile: Tile): Building | null =>
+  state.buildings.find((b) => covers(b, tile)) ?? null
+
+const isWild = (state: BaseState, tile: Tile): boolean =>
+  BOULDERS.some((b) => sameTile(b, tile)) || state.trees.some((t) => sameTile(t, tile))
+
+/** Open ground or an existing canal. */
+export function canDig(state: BaseState, tile: Tile): boolean {
+  if (!isLand(tile) || state.decor[tileIndex(tile)]) return false
+  return state.canals[tileIndex(tile)] !== null || (!buildingOn(state, tile) && !isWild(state, tile))
+}
+/** Nothing here at all. */
+export const isFree = (state: BaseState, tile: Tile): boolean =>
+  canDig(state, tile) && state.canals[tileIndex(tile)] === null
+
+/** Finished buildings that canals can connect to. The kitchen works straight from storage. */
+export function machineOn(state: BaseState, tile: Tile): Building | null {
+  const building = buildingOn(state, tile)
+  return building && building.level > 0 && building.kind !== 'lodge' && building.kind !== 'kitchen' ? building : null
+}
+export const isSource = (building: Building | null): boolean =>
+  building !== null && (building.kind === 'nursery' || building.kind === 'berries' || building.kind === 'holt')
+
+/** A higher dam waters more land; open leaks take some of it back. */
+export function hasWater(state: BaseState, { x, y }: Tile): boolean {
+  if (y <= DAM_ROW) return false
+  const loss = state.leaks.length * BALANCE.leakLoss
+  const size = (sizes: number[]) => Math.max(sizes[0]!, (sizes[state.damLevel - 1] ?? 0) - loss)
+  const across = (x - (DAM_LEFT + DAM_RIGHT) / 2) / size(BALANCE.waterWidth)
+  const down = (y - DAM_ROW) / size(BALANCE.waterDepth)
+  return across * across + down * down <= 1
+}
+/** Machines need water on at least their upper left tile. */
+export const isActive = (state: BaseState, b: Building): boolean =>
+  b.level > 0 && hasWater(state, b) && (b.kind !== 'holt' || otterHere(state))
 
 export const otterHere = (state: BaseState): boolean => state.damLevel >= BALANCE.otterFromDamLevel
+export const canalSpeed = (state: BaseState): number =>
+  BALANCE.canalSpeedBase + BALANCE.canalSpeedPerLevel * state.damLevel + BALANCE.otterSpeedPerHeart * state.hearts.otter
 
-/** Whether a building can do its work right now. */
-export function isActive(state: BaseState, building: Building): boolean {
-  return hasWater(state, building.tile) && (building.kind !== 'otter' || otterHere(state))
-}
+/** Storage per good. Every barn adds its own space. */
+export const storageCap = (state: BaseState): number =>
+  state.buildings.reduce((sum, b) => sum + (b.kind === 'barn' ? (BALANCE.barnSpace[b.level - 1] ?? 0) : 0), 0)
 
-export function canalSpeed(state: BaseState): number {
-  return (
-    BALANCE.canalSpeedBase +
-    BALANCE.canalSpeedPerLevel * state.damLevel +
-    BALANCE.otterSpeedPerHeart * state.hearts.otter
-  )
-}
-
-export function canPay(state: BaseState, cost: Amounts): boolean {
-  return GOODS.every((good) => state.stock[good] >= (cost[good] ?? 0))
-}
+export const canPay = (state: BaseState, cost: Amounts): boolean =>
+  GOODS.every((good) => state.stock[good] >= (cost[good] ?? 0))
 
 export function pay(state: BaseState, cost: Amounts): BaseState {
   const stock = { ...state.stock }
@@ -124,19 +165,9 @@ export function pay(state: BaseState, cost: Amounts): BaseState {
 /** Cost of the next dam level, or null at the maximum. */
 export const damCost = (state: BaseState): Amounts | null => BALANCE.damCosts[state.damLevel - 1] ?? null
 
-/** Cost of the next hut level, or null at the maximum. */
-export const hutCost = (state: BaseState): Amounts | null => BALANCE.hutCosts[state.hutLevel - 1] ?? null
-
 /** Returns the same state when the upgrade is not possible. */
 export function raiseDam(state: BaseState): BaseState {
   const cost = damCost(state)
   if (!cost || !canPay(state, cost)) return state
   return { ...pay(state, cost), damLevel: state.damLevel + 1 }
-}
-
-/** Returns the same state when the upgrade is not possible. */
-export function upgradeHut(state: BaseState): BaseState {
-  const cost = hutCost(state)
-  if (!cost || !canPay(state, cost)) return state
-  return { ...pay(state, cost), hutLevel: state.hutLevel + 1 }
 }

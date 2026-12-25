@@ -1,0 +1,72 @@
+import type { BaseState } from '../sim/base'
+import { BUILDINGS } from '../sim/catalog'
+import { isActive, otterHere } from '../sim/base'
+import type { Good } from '../sim/goods'
+import { missing } from '../sim/status'
+import type { Spot } from '../world/view'
+import { develop, pic } from './pics'
+
+interface Tag {
+  element: HTMLElement
+  html: string
+}
+
+/** Small signs that hang above places in the world. */
+export class Labels {
+  private readonly tags = new Map<string, Tag>()
+  private readonly floating = new Set<{ element: HTMLElement; at: Spot }>()
+
+  constructor(private readonly parent: HTMLElement) {}
+
+  update(state: BaseState, screen: (spot: Spot) => { x: number; y: number }): void {
+    const wanted = new Map<string, { html: string; at: Spot }>()
+    for (const b of state.buildings) {
+      const middle = BUILDINGS[b.kind].size / 2
+      const at = { x: b.x + middle, y: middle * 1.5 + 0.5, z: b.y + middle }
+      if (b.site) wanted.set(`${b.id}`, { at, html: `<div class="bar"><i style="width:${(b.site.done / b.site.trips) * 100}%"></i></div>` })
+      else if (b.kind === 'lodge' || b.kind === 'kitchen' || b.kind === 'barn' || (b.kind === 'holt' && !otterHere(state))) continue
+      else if (!isActive(state, b)) wanted.set(`${b.id}`, { at, html: '<b class="warn">Too dry</b>' })
+      else {
+        const lack = missing(state, b)
+        if (lack) wanted.set(`${b.id}`, { at, html: `<b>${lack === 'in' ? 'Needs logs' : 'No canal out'}</b>` })
+      }
+    }
+    for (const [key, tag] of this.tags) {
+      if (wanted.has(key)) continue
+      tag.element.remove()
+      this.tags.delete(key)
+    }
+    for (const [key, { html, at }] of wanted) {
+      let tag = this.tags.get(key)
+      if (!tag) {
+        tag = { element: document.createElement('div'), html: '' }
+        tag.element.className = 'tag'
+        this.parent.append(tag.element)
+        this.tags.set(key, tag)
+      }
+      if (tag.html !== html) tag.element.innerHTML = tag.html = html
+      place(tag.element, screen(at))
+    }
+    for (const { element, at } of this.floating) place(element, screen(at))
+  }
+
+  /** Goods that just arrived rise up and fade. */
+  float(good: Good, count: number, at: Spot): void {
+    if (this.floating.size > 8) return
+    const element = document.createElement('div')
+    element.className = 'float'
+    element.innerHTML = `<span>+${count}${pic(good)}</span>`
+    develop(element)
+    this.parent.append(element)
+    const entry = { element, at }
+    this.floating.add(entry)
+    setTimeout(() => {
+      element.remove()
+      this.floating.delete(entry)
+    }, 1000)
+  }
+}
+
+const place = (element: HTMLElement, { x, y }: { x: number; y: number }): void => {
+  element.style.transform = `translate(${x.toFixed(1)}px, ${y.toFixed(1)}px)`
+}

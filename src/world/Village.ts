@@ -1,0 +1,185 @@
+import { BufferGeometry, Group, Mesh } from 'three'
+import { buildingModel, decorModel, sawBlade } from '../models/buildings'
+import { goodModel } from '../models/nature'
+import { C } from '../models/palette'
+import { Vox } from '../models/voxel'
+import { isActive, type BaseState, type Building } from '../sim/base'
+import { BUILDINGS, type BuildingKind, type DecorKind } from '../sim/catalog'
+import { COLS, tileAt } from '../sim/map'
+import type { Particles } from './Particles'
+import { BLOCK, blocks, calm } from './view'
+
+const shapes = new Map<string, BufferGeometry>()
+export function buildingShape(kind: BuildingKind, level: number): BufferGeometry {
+  const key = `${kind}${level}`
+  if (!shapes.has(key)) shapes.set(key, buildingModel(kind, level).mesh(BLOCK))
+  return shapes.get(key)!
+}
+export function decorShape(kind: DecorKind): BufferGeometry {
+  if (!shapes.has(kind)) shapes.set(kind, decorModel(kind).mesh(BLOCK))
+  return shapes.get(kind)!
+}
+
+/** Where smoke leaves the chimney, in blocks, per building and level. */
+const CHIMNEYS: Partial<Record<BuildingKind, ([number, number, number] | null)[]>> = {
+  lodge: [null, null, [5.5, 19, 6.5], [4.5, 24, 5.5], [4.5, 24, 5.5]],
+  kitchen: [[14.5, 19, 4.5], [14.5, 19, 4.5], [14.5, 19, 4.5]],
+  sawmill: [null, null, [16.5, 21, 4.5]],
+}
+
+interface Shown {
+  group: Group
+  look: string
+  body: Mesh
+  blade: Mesh | null
+  /** Counts down after a change, for a little jump. */
+  bounce: number
+}
+
+/** All buildings and decorations. */
+export class Village {
+  readonly group = new Group()
+  private readonly shown = new Map<number, Shown>()
+  private readonly decor = new Map<number, { kind: DecorKind; mesh: Mesh }>()
+  private readonly bladeShape = sawBlade().mesh(BLOCK, true)
+  private readonly dish = new Mesh(new BufferGeometry(), blocks)
+  /** Building that is being moved, and therefore shown as a ghost instead. */
+  hidden: number | null = null
+
+  constructor(private readonly particles: Particles) {
+    this.dish.visible = false
+    this.group.add(this.dish)
+  }
+
+  nudge(id: number): void {
+    const shown = this.shown.get(id)
+    if (shown) shown.bounce = 1
+  }
+
+  update(state: BaseState, seconds: number, time: number): void {
+    const alive = new Set(state.buildings.map((b) => b.id))
+    for (const [id, { group }] of this.shown) {
+      if (alive.has(id)) continue
+      this.group.remove(group)
+      this.shown.delete(id)
+    }
+    for (const b of state.buildings) this.building(state, b, seconds, time)
+    this.updateDecor(state)
+    this.updateDish(state, time)
+  }
+
+  private building(state: BaseState, b: Building, seconds: number, time: number): void {
+    const look = `${b.kind}${b.level}/${b.site ? `${b.site.done}-${b.site.trips}` : ''}`
+    let shown = this.shown.get(b.id)
+    if (shown?.look !== look) {
+      if (shown) this.group.remove(shown.group)
+      shown = this.make(b, look, shown !== undefined)
+      this.shown.set(b.id, shown)
+      this.group.add(shown.group)
+    }
+    const { group, body, blade } = shown
+    group.position.set(b.x, 0, b.y)
+    group.visible = this.hidden !== b.id
+    shown.bounce = Math.max(0, shown.bounce - seconds * 2.6)
+    const active = isActive(state, b)
+    const busy = active && (b.kind !== 'sawmill' || b.input > 0) && b.output < 3
+    const hum = busy && !calm() && b.kind === 'sawmill' ? Math.sin(time * 26) * 0.004 : 0
+    body.scale.y = 1 + Math.sin(shown.bounce * Math.PI) * 0.09 + hum
+    if (blade) {
+      blade.visible = b.level > 0
+      if (busy) {
+        blade.rotation.z = -time * 9
+        if (Math.random() < seconds * 7) this.particles.burst(b.x + 1.1, 0.6, b.y + 1.25, [C.pale, C.plank], 1, 1.1, 0.07)
+      }
+    }
+    const chimney = CHIMNEYS[b.kind]?.[b.level - 1]
+    const lit = b.kind === 'kitchen' ? state.kitchen.cooking !== null : true
+    if (chimney && lit && group.visible && Math.random() < seconds * (b.kind === 'kitchen' ? 5 : 1.6)) {
+      this.particles.smoke(b.x + chimney[0] * BLOCK, chimney[1] * BLOCK, b.y + chimney[2] * BLOCK)
+    }
+  }
+
+  private make(b: Building, look: string, changed: boolean): Shown {
+    const group = new Group()
+    const complete = buildingShape(b.kind, Math.max(1, b.level))
+    let shape = complete
+    if (b.level === 0 && b.site) {
+      // Faces are sorted from bottom to top: draw as far as the beavers have come.
+      shape = new BufferGeometry()
+      for (const name of ['position', 'normal', 'color']) shape.setAttribute(name, complete.getAttribute(name))
+      shape.setIndex(complete.getIndex())
+      shape.boundingSphere = complete.boundingSphere
+      shape.setDrawRange(0, Math.floor((complete.getIndex()!.count * (0.08 + (b.site.done / b.site.trips) * 0.85)) / 6) * 6)
+    }
+    const body = new Mesh(shape, blocks)
+    body.castShadow = body.receiveShadow = true
+    group.add(body)
+    if (b.site) {
+      const frame = new Mesh(scaffold(BUILDINGS[b.kind].size), blocks)
+      frame.castShadow = true
+      group.add(frame)
+    }
+    let blade: Mesh | null = null
+    if (b.kind === 'sawmill') {
+      blade = new Mesh(this.bladeShape, blocks)
+      blade.position.set(0.95, 0.5, 1.25)
+      group.add(blade)
+    }
+    return { group, look, body, blade, bounce: changed ? 1 : 0.8 }
+  }
+
+  private updateDecor(state: BaseState): void {
+    state.decor.forEach((kind, i) => {
+      const old = this.decor.get(i)
+      if (old?.kind === kind || (!old && !kind)) return
+      if (old) this.group.remove(old.mesh)
+      this.decor.delete(i)
+      if (!kind) return
+      const mesh = new Mesh(decorShape(kind), blocks)
+      const { x, y } = tileAt(i)
+      mesh.position.set(x, kind === 'path' ? -0.055 : 0, y)
+      mesh.castShadow = kind !== 'path'
+      mesh.receiveShadow = true
+      this.group.add(mesh)
+      this.decor.set(i, { kind, mesh })
+    })
+    // Fences turn along with the fences beside them.
+    for (const [i, { kind, mesh }] of this.decor) {
+      if (kind !== 'fence') continue
+      const along = [i - 1, i + 1].some((n) => state.decor[n] === 'fence')
+      const down = !along && [i - COLS, i + COLS].some((n) => state.decor[n] === 'fence')
+      const { x, y } = tileAt(i)
+      mesh.rotation.y = down ? -Math.PI / 2 : 0
+      mesh.position.set(down ? x + 1 : x, 0, y)
+    }
+  }
+
+  /** A finished dish waits above the kitchen. */
+  private updateDish(state: BaseState, time: number): void {
+    const { ready } = state.kitchen
+    const kitchen = state.buildings.find((b) => b.kind === 'kitchen')
+    this.dish.visible = Boolean(ready && kitchen)
+    if (!ready || !kitchen) return
+    if (this.dish.name !== ready) {
+      this.dish.name = ready
+      this.dish.geometry = goodModel(ready).mesh(BLOCK * 0.9, true)
+      this.dish.castShadow = true
+    }
+    this.dish.position.set(kitchen.x + 1, 2.3 + Math.sin(time * 3) * 0.08, kitchen.y + 1.2)
+    this.dish.rotation.y = time * 1.2
+  }
+}
+
+const frames = new Map<number, BufferGeometry>()
+function scaffold(size: number): BufferGeometry {
+  if (!frames.has(size)) {
+    const v = new Vox()
+    const [n, h] = [size * 10, size * 7]
+    for (const x of [0, n - 1]) for (const z of [0, n - 1]) v.box(x, 0, z, 1, h, 1, C.plank)
+    for (const y of [Math.floor(h / 2), h - 2]) v.box(0, y, n - 1, n, 1, 1, C.pale).box(0, y, 0, 1, 1, n, C.pale).box(n - 1, y, 0, 1, 1, n, C.pale)
+    v.box(1, Math.floor(h / 2), n - 3, n - 2, 1, 2, C.wood)
+    for (let i = 0; i < h; i += 2) v.box(n - 4, i, n, 3, 1, 1, C.wood)
+    frames.set(size, v.mesh(BLOCK))
+  }
+  return frames.get(size)!
+}

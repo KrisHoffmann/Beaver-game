@@ -1,44 +1,59 @@
-import { canPay, damCost, otterHere, type BaseState } from '../sim/base'
 import { BALANCE } from '../sim/balance'
-import type { Animal } from '../sim/goods'
+import { canPay, damCost, otterHere, type BaseState } from '../sim/base'
+import { countOf, upgradeCost } from '../sim/build'
+import { BUILDINGS, type BuildingKind } from '../sim/catalog'
+import { hasKitchen } from '../sim/kitchen'
 import { missing } from '../sim/status'
-import type { Tool } from './Ui'
+import type { Mode } from '../game/mode'
+import { DECOR_WORDS } from './words'
 
 export interface Hint {
-  who: Animal
+  who: 'beaver-helper-1-1' | 'otter'
   text: string
 }
 
 /** One line of guidance for whatever the player can best do next. */
-export function hintFor(state: BaseState, tool: Tool): Hint {
-  const beaver = (text: string): Hint => ({ who: 'beaver', text })
+export function hintFor(state: BaseState, mode: Mode): Hint {
+  const beaver = (text: string): Hint => ({ who: 'beaver-helper-1-1', text })
   const otter = (text: string): Hint => ({ who: 'otter', text })
-  if (tool === 'remove') return beaver('Tap or drag over a canal to fill it in.')
-  if (state.leaks.length > 0) return beaver('A leak! I’m on it. Far canals may run dry for a moment.')
-
-  const lacks = (kind: string, side: 'in' | 'out') =>
-    state.buildings.some((b) => b.kind === kind && missing(state, b) === side)
-  const cost = damCost(state)
-  if (state.damLevel === 1) {
-    if (cost && canPay(state, cost)) return beaver('Enough planks! Let’s raise the dam and grow our pond.')
-    if (lacks('sawmill', 'in')) return beaver('Drag from the trees to the sawmill to float logs there.')
-    if (lacks('sawmill', 'out')) return beaver('Now drag from the sawmill to the red barn.')
-    return beaver('Planks are on their way. Save up to raise the dam!')
+  switch (mode.kind) {
+    case 'dig': return beaver('Drag from one building to the next. Use two fingers to look around.')
+    case 'clear': return beaver('Drag over canals and decoration to clear them. Tap a tree to remove it for good.')
+    case 'place': return beaver('Drag it to a good spot. Machines need green, watered land.')
+    case 'decor': return beaver(`${DECOR_WORDS[mode.decor].name}: tap or drag. ${DECOR_WORDS[mode.decor].about}`)
   }
+  if (state.leaks.length > 0) return beaver('A leak in the dam! Helpers and builders fix it.')
+  const has = (kind: BuildingKind) => countOf(state, kind) > 0
+  const lacks = (kind: BuildingKind, side: 'in' | 'out') => state.buildings.some((b) => b.kind === kind && missing(state, b) === side)
+  const affordable = (kind: BuildingKind) => canPay(state, BUILDINGS[kind].costs[0]!)
+  const later = (kind: BuildingKind, ready: string, wait: string) => beaver(affordable(kind) ? ready : wait)
+
+  if (!has('sawmill')) return later('sawmill', 'We need planks! Tap Build and place a sawmill.', 'I’m chopping wood for a sawmill.')
+  if (!has('nursery')) return later('nursery', 'Place a tree nursery near the sawmill. It grows logs for us.', 'A few more logs and we can plant a tree nursery.')
+  if (state.buildings.some((b) => b.site && b.level === 0)) return beaver('Hammer time! We’re building.')
+  if (lacks('sawmill', 'in')) return beaver('Tap Canal, then drag from the nursery to the sawmill.')
+  if (lacks('sawmill', 'out')) return beaver('Now dig a canal from the sawmill to the barn.')
+  const lodge = state.buildings.find((b) => b.kind === 'lodge')!
+  const family = upgradeCost(lodge)
+  if (lodge.level === 1 && !lodge.site) return beaver(family && canPay(state, family) ? 'Tap our lodge and upgrade it. A baby is on the way!' : 'With 20 stone and 3 planks we can improve our lodge.')
+  const cost = damCost(state)
+  if (cost && canPay(state, cost)) return beaver('We have enough to raise the dam!')
+  if (state.damLevel === 1) return beaver('Save planks and stone for the dam. A miner cuts stone faster.')
+
   const { kitchen, stock, hearts } = state
   if (kitchen.ready) return beaver('Something smells good! Tap the kitchen.')
   if (otterHere(state) && hearts.otter === 0) {
     if (stock.pie > 0) return otter('Is that a fish pie? For me? Tap me!')
     if (kitchen.cooking === 'pie') return otter('Mmm, I can smell it from here…')
-    if (lacks('otter', 'out')) return otter('I caught fish! Dig a canal from my home to the barn.')
-    if (lacks('berries', 'out')) return otter('Berries go great with fish. Join them to any canal to the barn.')
-    if (!kitchen.built) return otter('Could you build that kitchen? I dream of fish pie.')
+    if (lacks('holt', 'out')) return otter('I caught fish! Dig a canal from my holt to the barn.')
+    if (!has('berries')) return otter('Berries go great with fish. Could you plant a berry garden?')
+    if (lacks('berries', 'out')) return otter('Join the berry garden to any canal to the barn.')
+    if (!hasKitchen(state)) return otter('Could you build a kitchen? I dream of fish pie.')
     if (canPay(state, BALANCE.recipes.pie.needs)) return otter('Fish and berries, all there! Tap the kitchen.')
     return otter('A fish pie needs 3 fish and 3 berries.')
   }
-  if (cost && canPay(state, cost)) return beaver('We can raise the dam again!')
-  if (lacks('trees', 'out')) return beaver('Those lower trees are green now. Their logs can join the canal.')
-  if (stock.jam > 0 && hearts.beaver < BALANCE.maxHearts) return beaver('Is that berry jam? I love berry jam. Tap me!')
-  if (!cost) return beaver('What a valley! Spoil us with pie and jam to win all our hearts.')
-  return beaver('Lovely work. Keep the goods floating!')
+  if (stock.jam > 0 && hearts.village < BALANCE.maxHearts) return beaver('Berry jam! Share it with the village: tap Beavers.')
+  if (countOf(state, 'lodge') === 1) return beaver('There is room for a second lodge now.')
+  if (family && canPay(state, family) && !lodge.site) return beaver('Our lodge can grow again!')
+  return beaver(cost ? 'Lovely work. Keep the goods floating!' : 'What a valley! Make it as pretty as you like.')
 }

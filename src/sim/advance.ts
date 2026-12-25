@@ -1,9 +1,16 @@
 import { BALANCE } from './balance'
-import { canalSpeed, hasWater, isActive, type BaseState, type Building } from './base'
+import { canDig, canalSpeed, hasWater, isActive, machineOn, storageCap, type BaseState, type Building } from './base'
+import { finishSite } from './build'
+import type { BuildingKind } from './catalog'
 import { stepDam } from './dam'
-import { RAW_GOODS, type RawGood } from './goods'
+import type { Good, RawGood } from './goods'
 import { stepKitchen } from './kitchen'
-import { buildingAt, canDig, neighbour, opposite, tileAt, tileIndex, type BuildingKind, type Dir, type Tile } from './map'
+import { neighbour, opposite, tileAt, tileIndex, type Dir, type Tile } from './map'
+import { doors } from './status'
+import { stepBeavers } from './work'
+
+/** Goods that keep coming in while the player is away. */
+const EARNED: readonly Good[] = ['log', 'plank', 'stone', 'fish', 'berry']
 
 /** Catch up to `now` in fixed steps, so the result does not depend on the frame rate. */
 export function advance(state: BaseState, now: number): BaseState {
@@ -12,31 +19,38 @@ export function advance(state: BaseState, now: number): BaseState {
   if (gap < BALANCE.stepMs) return state
   if (gap <= 2 * BALANCE.replayMs) return replay(state, gap)
 
-  // Long absence: let the canals settle, measure what one sample earns, and scale that up.
+  // Long absence: let everything settle, measure what one sample earns, and scale that up.
   const settled = replay(state, BALANCE.replayMs)
   const sampled = replay(settled, BALANCE.replayMs)
   const samples = (gap - BALANCE.replayMs) / BALANCE.replayMs
-  const stock = { ...sampled.stock }
-  for (const good of RAW_GOODS) {
-    const earned = Math.floor((sampled.stock[good] - settled.stock[good]) * samples)
-    stock[good] = Math.min(BALANCE.storageCap, settled.stock[good] + earned)
+  if (samples > BALANCE.sitesDoneAfterSamples) {
+    for (const b of sampled.buildings) if (b.site) finishSite(sampled, b)
   }
-  return { ...sampled, stock, updatedAt: now }
+  const cap = storageCap(sampled)
+  for (const good of EARNED) {
+    const earned = Math.max(0, Math.floor((sampled.stock[good] - settled.stock[good]) * samples))
+    sampled.stock[good] = Math.max(settled.stock[good], Math.min(cap, settled.stock[good] + earned))
+  }
+  sampled.updatedAt = now
+  return sampled
 }
 
 function replay(state: BaseState, duration: number): BaseState {
   const draft = structuredClone(state)
   const steps = Math.floor(duration / BALANCE.stepMs)
-  for (let i = 0; i < steps; i++) step(draft, BALANCE.stepMs / 1000)
+  // Nothing in here digs or fills canals, so their places can be looked up once.
+  const canals = draft.canals.flatMap((c, i) => (c ? [i] : []))
+  for (let i = 0; i < steps; i++) step(draft, canals, BALANCE.stepMs / 1000)
   draft.updatedAt = state.updatedAt + steps * BALANCE.stepMs
   return draft
 }
 
 /** Mutates its argument; only ever called on the private copy made above. */
-function step(draft: BaseState, seconds: number): void {
+function step(draft: BaseState, canals: number[], seconds: number): void {
   stepDam(draft, seconds)
+  stepBeavers(draft, seconds)
   stepKitchen(draft, seconds)
-  moveItems(draft, seconds)
+  moveItems(draft, canals, seconds)
   for (const building of draft.buildings) {
     if (!isActive(draft, building)) continue
     work(building, seconds)
@@ -44,37 +58,36 @@ function step(draft: BaseState, seconds: number): void {
   }
 }
 
-function moveItems(draft: BaseState, seconds: number): void {
+function moveItems(draft: BaseState, canals: number[], seconds: number): void {
   const distance = canalSpeed(draft) * seconds
-  draft.canals.forEach((canal, index) => {
+  for (const index of canals) {
+    const canal = draft.canals[index]
+    if (!canal?.item) continue
     const tile = tileAt(index)
-    if (!canal?.item || !hasWater(draft, tile)) return
+    if (!hasWater(draft, tile)) continue
     canal.item.progress = Math.min(1, canal.item.progress + distance)
-    if (canal.item.progress < 1) return
-    if (deliver(draft, neighbour(tile, canal.dir), canal.item.kind, opposite(canal.dir))) {
-      canal.item = null
-    }
-  })
+    if (canal.item.progress < 1) continue
+    if (deliver(draft, neighbour(tile, canal.dir), canal.item.kind, opposite(canal.dir))) canal.item = null
+  }
 }
 
 /** Try to put an item on a tile. False means it has to wait. */
 function deliver(draft: BaseState, to: Tile, kind: RawGood, from: Dir): boolean {
-  if (buildingAt(to)) {
-    const building = draft.buildings.find((b) => b.tile.x === to.x && b.tile.y === to.y)
-    return building ? accept(draft, building, kind) : false
-  }
-  if (!canDig(to) || !hasWater(draft, to)) return false
   const canal = draft.canals[tileIndex(to)]
+  if (!canal) {
+    const machine = machineOn(draft, to)
+    return machine ? accept(draft, machine, kind) : false
+  }
   // Two canals pointing at each other block instead of bouncing items forever.
-  if (!canal || canal.item || canal.dir === from) return false
+  if (canal.item || canal.dir === from || !hasWater(draft, to)) return false
   canal.item = { kind, progress: 0, from }
   return true
 }
 
 function accept(draft: BaseState, building: Building, kind: RawGood): boolean {
-  if (building.kind === 'storage') {
+  if (building.kind === 'barn') {
     // A full shelf never blocks a shared canal: the surplus just floats on.
-    draft.stock[kind] = Math.min(BALANCE.storageCap, draft.stock[kind] + 1)
+    if (draft.stock[kind] < storageCap(draft)) draft.stock[kind]++
     return true
   }
   if (building.kind !== 'sawmill') return false
@@ -88,19 +101,14 @@ function accept(draft: BaseState, building: Building, kind: RawGood): boolean {
   return true
 }
 
-const PRODUCTS: Partial<Record<BuildingKind, RawGood>> = {
-  trees: 'log',
-  berries: 'berry',
-  otter: 'fish',
-  sawmill: 'plank',
-}
+const PRODUCTS: Partial<Record<BuildingKind, RawGood>> = { nursery: 'log', berries: 'berry', holt: 'fish', sawmill: 'plank' }
 
 function work(building: Building, seconds: number): void {
   const { kind } = building
-  if (kind === 'storage' || kind === 'hut' || kind === 'kitchen') return
+  if (kind === 'barn' || kind === 'lodge' || kind === 'kitchen') return
   if (building.output >= BALANCE.outputBuffer) return
   if (kind === 'sawmill' && building.input === 0) return
-  building.work += seconds
+  building.work += seconds * (1 + BALANCE.machineSpeedPerLevel * (building.level - 1))
   if (building.work < BALANCE.workSeconds[kind]) return
   building.work = 0
   building.output++
@@ -111,15 +119,16 @@ function release(draft: BaseState, building: Building): void {
   const passing = building.passing[0]
   const kind = passing ?? (building.output > 0 ? PRODUCTS[building.kind] : undefined)
   if (!kind) return
-  for (let i = 0; i < 4; i++) {
-    const dir = ((building.nextSide + i) % 4) as Dir
-    const tile = neighbour(building.tile, dir)
+  const exits = doors(building)
+  for (let i = 0; i < exits.length; i++) {
+    const at = (building.nextExit + i) % exits.length
+    const { tile, dir } = exits[at]!
     const side = opposite(dir)
-    if (!canDig(tile) || !draft.canals[tileIndex(tile)]?.inlets.includes(side)) continue
+    if (!canDig(draft, tile) || !draft.canals[tileIndex(tile)]?.inlets.includes(side)) continue
     if (!deliver(draft, tile, kind, side)) continue
     if (passing) building.passing.shift()
     else building.output--
-    building.nextSide = ((dir + 1) % 4) as Dir
+    building.nextExit = (at + 1) % exits.length
     return
   }
 }

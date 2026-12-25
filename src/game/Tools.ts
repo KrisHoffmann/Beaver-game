@@ -1,0 +1,150 @@
+import { sfx } from '../sfx'
+import { buildingOn, type BaseState } from '../sim/base'
+import { clearTile, fits, moveBuilding, placeBuilding, placeDecor } from '../sim/build'
+import { completePath, drawCanal, extendPath } from '../sim/canals'
+import { BUILDINGS, type BuildingKind } from '../sim/catalog'
+import { isLand, tileIndex, type Tile } from '../sim/map'
+import type { Ghost } from '../world/Marks'
+import { buildingShape } from '../world/Village'
+import type { World } from '../world/World'
+import type { Screen } from './Controls'
+import type { Mode } from './mode'
+
+/** Everything a finger can do to the map: digging, clearing, decorating and placing. */
+export class Tools {
+  mode: Mode = { kind: 'look' }
+  path: Tile[] = []
+  /** Distance between the finger and the corner of the building being placed. */
+  private grip: { x: number; z: number } | null = null
+
+  constructor(
+    private readonly world: World,
+    private readonly state: () => BaseState,
+    /** Apply a change to the game. Returns false when nothing changed. */
+    private readonly change: (next: BaseState) => boolean,
+  ) {}
+
+  private get base(): BaseState {
+    return this.state()
+  }
+
+  use(mode: Mode): void {
+    this.mode = mode
+    this.cancel()
+    this.world.village.hidden = mode.kind === 'place' ? mode.moving : null
+  }
+
+  ghost(): Ghost | null {
+    if (this.mode.kind !== 'place') return null
+    const { building, at, moving } = this.mode
+    const old = this.base.buildings.find((b) => b.id === moving)
+    return { at, size: BUILDINGS[building].size, allowed: fits(this.base, building, at, old), shape: buildingShape(building, Math.max(1, old?.level ?? 1)) }
+  }
+
+  confirm(): void {
+    if (this.mode.kind !== 'place') return
+    const { building, at, moving } = this.mode
+    if (!this.change(moving === null ? placeBuilding(this.base, building, at) : moveBuilding(this.base, moving, at))) return sfx.no()
+    const { size } = BUILDINGS[building]
+    this.world.particles.burst(at.x + size / 2, 0.2, at.y + size / 2, [0x7a5a3a, 0xb58a57, 0x86a548], 24, 2.6)
+    sfx.dig()
+    this.use({ kind: 'look' })
+  }
+
+  /** Free place closest to the middle of the screen, preferably not hidden behind a roof. */
+  freeSpot(kind: BuildingKind): Tile {
+    const { x, z } = this.world.rig.target
+    const from = { x: Math.round(x - 0.5), y: Math.round(z - 0.5) }
+    const { size } = BUILDINGS[kind]
+    let hidden: Tile | null = null
+    for (let r = 0; r < 12; r++) for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) {
+      const at = { x: from.x + dx, y: from.y + dy }
+      if (Math.max(Math.abs(dx), Math.abs(dy)) !== r || !isLand(at) || !fits(this.base, kind, at)) continue
+      const inView = Array.from({ length: size * 2 }, (_, i) => ({ x: at.x + (i % size), y: at.y + size + Math.floor(i / size) })).every((t) => !buildingOn(this.base, t))
+      if (inView) return at
+      hidden ??= at
+    }
+    return hidden ?? from
+  }
+
+  tileAt({ x, y }: Screen): Tile | null {
+    const at = this.world.rig.ground(x, y)
+    const tile = at && { x: Math.floor(at.x), y: Math.floor(at.z) }
+    return tile && isLand(tile) ? tile : null
+  }
+
+  begin(at: Screen): boolean {
+    const { mode } = this
+    if (mode.kind === 'look') return false
+    if (mode.kind === 'place') {
+      const p = this.world.rig.ground(at.x, at.y)
+      const { size } = BUILDINGS[mode.building]
+      // The roof hangs over the tiles behind it, so be generous upwards.
+      const hit = p && p.x > mode.at.x - 0.6 && p.x < mode.at.x + size + 0.6 && p.z > mode.at.y - 1.6 && p.z < mode.at.y + size + 0.6
+      this.grip = hit ? { x: p.x - mode.at.x, z: p.z - mode.at.y } : null
+      return this.grip !== null
+    }
+    const tile = this.tileAt(at)
+    if (!tile) return false
+    if (mode.kind === 'dig') this.path = extendPath(this.base, [], tile)
+    // Starting on a rock or tree moves the camera instead.
+    return mode.kind !== 'dig' || this.path.length > 0
+  }
+
+  drag(at: Screen): void {
+    if (this.mode.kind === 'place') {
+      const p = this.world.rig.ground(at.x, at.y)
+      if (!p || !this.grip) return
+      this.moveGhost({ x: Math.round(p.x - this.grip.x), y: Math.round(p.z - this.grip.z) })
+      return
+    }
+    const tile = this.tileAt(at)
+    if (!tile) return
+    if (this.mode.kind === 'dig') {
+      const next = extendPath(this.base, this.path, tile)
+      if (next.length !== this.path.length) sfx.tap()
+      this.path = next
+    } else this.edit(tile, false)
+  }
+
+  private moveGhost(at: Tile): void {
+    if (this.mode.kind !== 'place' || !isLand(at) || (at.x === this.mode.at.x && at.y === this.mode.at.y)) return
+    this.mode = { ...this.mode, at }
+    sfx.tap()
+  }
+
+  end(): void {
+    const path = this.path
+    this.cancel()
+    if (path.length < 2 || !this.change(drawCanal(this.base, completePath(this.base, path)))) return
+    sfx.splash()
+    for (const t of path) if (this.base.canals[tileIndex(t)]) this.world.particles.burst(t.x + 0.5, 0.1, t.y + 0.5, [0x7b5a3a, 0x6d4f33, 0x86a548], 5, 1.7)
+  }
+
+  cancel(): void {
+    this.path = []
+    this.grip = null
+  }
+
+  private edit(tile: Tile, tapped: boolean): void {
+    const { mode, base } = this
+    const at = tileIndex(tile)
+    if (mode.kind === 'decor') {
+      if (this.change(placeDecor(base, mode.decor, tile))) sfx.dig()
+      return
+    }
+    // Trees only disappear with a deliberate tap.
+    if (mode.kind !== 'clear' || (!tapped && !base.canals[at] && !base.decor[at]) || !this.change(clearTile(base, tile))) return
+    sfx.dig()
+    this.world.particles.burst(tile.x + 0.5, 0.2, tile.y + 0.5, [0x7b5a3a, 0x86a548, 0x9c6e45], 8, 2)
+  }
+
+  /** A tap with a tool in hand. */
+  tap(at: Screen): void {
+    const tile = this.tileAt(at)
+    if (!tile) return
+    if (this.mode.kind !== 'place') return this.edit(tile, true)
+    const { size } = BUILDINGS[this.mode.building]
+    if (!this.grip) this.moveGhost({ x: tile.x - Math.floor((size - 1) / 2), y: tile.y - Math.floor((size - 1) / 2) })
+  }
+}

@@ -1,118 +1,142 @@
-import { ART, dataUri, icons, type ArtName } from '../art'
 import { BALANCE } from '../sim/balance'
-import { canPay, damCost, hutCost, otterHere, type BaseState } from '../sim/base'
-import { DISHES, FAVOURITE, GOODS, type Amounts, type Animal, type Dish, type Good } from '../sim/goods'
+import { canPay, damCost, isActive, otterHere, storageCap, type BaseState, type Building } from '../sim/base'
+import { JOBS, type Beaver } from '../sim/beaver'
+import { countOf, limitOf, upgradeCost } from '../sim/build'
+import { BUILDINGS, BUILDING_KINDS, DECOR, DECOR_KINDS } from '../sim/catalog'
+import { DISHES, FAVOURITE, GOODS, type Amounts, type Dish, type Friend } from '../sim/goods'
+import { missing } from '../sim/status'
+import { beaverPic, pic, sign } from './pics'
+import { BUILDING_WORDS, DECOR_WORDS, GOOD_NAMES, JOB_WORDS, LODGE_NEXT } from './words'
 
-export type Sheet = 'kitchen' | 'dam' | 'beaver' | 'otter' | 'barn' | 'friends' | 'menu' | 'hello' | 'welcome'
-
-const cache = new Map<string, string>()
-/** Illustration as an <img>. Decorative unless a label is given. */
-export function pic(name: ArtName | keyof typeof icons, className = '', label = ''): string {
-  const art = name in ART ? ART[name as ArtName] : icons[name as keyof typeof icons]
-  const src = cache.get(name) ?? dataUri(art, art.w * 3)
-  cache.set(name, src)
-  return `<img class="${className}" src="${src}" alt="${label}" draggable="false">`
-}
-
-export const NAMES: Record<Good, string> = {
-  log: 'Logs', plank: 'Planks', fish: 'Fish', berry: 'Berries', pie: 'Fish pie', jam: 'Berry jam',
-}
-const PEOPLE: Record<Animal, { name: string; role: string; love: string; perk: string }> = {
-  beaver: { name: 'Benny', role: 'Your dam keeper', love: 'berry jam', perk: 'plugs leaks faster' },
-  otter: { name: 'Olive', role: 'Fisher of the pond', love: 'fish pie', perk: 'makes the canals flow faster' },
-}
+export type Sheet = 'build' | 'dam' | 'village' | 'otter' | 'menu' | 'hello' | 'welcome' | `building:${number}` | `beaver:${number}`
 
 export function price(state: BaseState, cost: Amounts): string {
   return GOODS.filter((good) => cost[good])
-    .map((good) => {
-      const [have, need] = [state.stock[good], cost[good]!]
-      return `<span class="chip ${have >= need ? 'ok' : ''}">${pic(good, '', NAMES[good])}<b>${Math.min(have, need)}/${need}</b></span>`
-    })
+    .map((good) => `<span class="chip ${state.stock[good] >= cost[good]! ? 'ok' : ''}">${pic(good, '', GOOD_NAMES[good])}<b>${cost[good]}</b></span>`)
     .join('')
 }
-
 const button = (action: string, label: string, enabled = true, kind = 'go') =>
   `<button class="btn ${kind}" data-act="${action}" ${enabled ? '' : 'aria-disabled="true"'}>${label}</button>`
 const title = (text: string, sub = '') => `<h2>${text}</h2>${sub ? `<p class="sub">${sub}</p>` : ''}`
+const head = (picture: string, text: string, sub: string) => `<div class="head">${pic(picture)}<div>${title(text, sub)}</div></div>`
 const hearts = (count: number) =>
   `<div class="hearts" role="img" aria-label="${count} of ${BALANCE.maxHearts} hearts">${Array.from({ length: BALANCE.maxHearts }, (_, i) => pic('heart', i < count ? '' : 'off')).join('')}</div>`
 
 export function sheetHtml(sheet: Sheet, state: BaseState, message: string): string {
-  switch (sheet) {
-    case 'kitchen': return kitchen(state)
+  const [name, id] = sheet.split(':')
+  switch (name) {
+    case 'build': return build(state)
     case 'dam': return dam(state)
-    case 'beaver': return friend(state, 'beaver') + hut(state)
-    case 'otter': return otterHere(state) ? friend(state, 'otter') : emptyHolt()
-    case 'friends': return friends(state)
-    case 'barn':
-      return title('The barn', `Every shelf holds ${BALANCE.storageCap}. Anything extra floats on down the river.`) +
-        `<div class="shelf">${GOODS.map((g) => `<div>${pic(g)}<b>${state.stock[g]}</b><span>${NAMES[g]}</span></div>`).join('')}</div>`
+    case 'village': return village(state)
+    case 'otter': return otter(state)
+    case 'building': {
+      const found = state.buildings.find((b) => b.id === Number(id))
+      return found ? building(state, found) : ''
+    }
+    case 'beaver': {
+      const found = state.beavers.find((b) => b.id === Number(id))
+      return found ? beaver(found) : ''
+    }
     case 'menu':
-      return title('Start over?', 'This erases your dam, canals and friendships on this device.') +
+      return title('Start over?', 'This erases your village on this device.') +
         `<div class="row">${button('close', 'Keep playing')}${button('reset', 'Start a new game', true, 'danger')}</div>`
     case 'hello':
-      return `<div class="hero">${pic('otter')}</div>` +
-        title('Hi! I’m Olive.', '“Your pond is finally deep enough for an otter. May I stay? I’ll catch fish for everyone, and all I dream of is a warm fish pie.”') +
+      return head('otter', 'Hi! I’m Olive.', '“Your lake is finally deep enough for an otter. May I stay? I’ll catch fish for everyone, and all I dream of is a warm fish pie.”') +
         `<div class="row">${button('greet', 'Welcome home, Olive!')}</div>`
-    case 'welcome':
-      return `<div class="hero">${pic('beaverHappy')}</div>` + title('Welcome back!', message) + `<div class="row">${button('close', 'Let’s go')}</div>`
+    default:
+      return head('beaver-helper-1-1', 'Welcome back!', message) + `<div class="row">${button('close', 'Let’s go')}</div>`
   }
 }
 
-function kitchen(state: BaseState): string {
-  const { built, cooking, ready } = state.kitchen
-  if (!built) {
-    return `<div class="hero low">${pic('kitchen')}</div>` +
-      title('Build the kitchen', 'Cooks tasty dishes with goods from the barn. No canal needed.') +
-      `<div class="row">${price(state, BALANCE.kitchenCost)}${button('build', 'Build', canPay(state, BALANCE.kitchenCost))}</div>`
-  }
-  const recipe = (dish: Dish) => {
+function build(state: BaseState): string {
+  const cards = BUILDING_KINDS.filter((k) => k !== 'holt').map((kind) => {
+    const cost = BUILDINGS[kind].costs[0]!
+    const [count, limit] = [countOf(state, kind), limitOf(state, kind)]
+    const later = BUILDINGS[kind].limit.findIndex((n) => n > count)
+    const full = count >= limit
+    const note = full ? (later < 0 ? 'All built' : `Dam level ${later + 1}`) : `${count}/${limit}`
+    return `<button class="tile" data-act="place:${kind}" ${full || !canPay(state, cost) ? 'aria-disabled="true"' : ''}>
+      <i>${note}</i>${pic(`${kind}1`)}<b>${BUILDING_WORDS[kind].name}</b><div class="chips">${full ? '' : price(state, cost)}</div></button>`
+  })
+  const decor = DECOR_KINDS.map((kind) =>
+    `<button class="tile small" data-act="decor:${kind}" ${canPay(state, DECOR[kind]) ? '' : 'aria-disabled="true"'}>${pic(kind)}<b>${DECOR_WORDS[kind].name}</b><div class="chips">${price(state, DECOR[kind])}</div></button>`)
+  return title('Build') + `<div class="tiles">${cards.join('')}</div><h3 class="part">Paths and decoration</h3><div class="tiles four">${decor.join('')}</div>`
+}
+
+function building(state: BaseState, b: Building): string {
+  const { name, about } = BUILDING_WORDS[b.kind]
+  const cost = upgradeCost(b)
+  const level = Math.max(1, b.level)
+  const trouble = b.level === 0 ? '' : problem(state, b)
+  const stars = b.kind === 'holt' ? '' : `<div class="gauge" role="img" aria-label="Level ${b.level} of ${BUILDINGS[b.kind].costs.length}">${BUILDINGS[b.kind].costs.map((_, i) => `<i class="${i < b.level ? 'on' : ''}"></i>`).join('')}</div>`
+  const upgrade = b.site
+    ? `<div class="card"><div><h3>${b.level ? `Growing to level ${b.level + 1}` : 'Under construction'}</h3><p>Beavers without another trade are bringing material.</p></div><div class="bar"><i style="width:${(b.site.done / b.site.trips) * 100}%"></i></div></div>`
+    : cost
+      ? `<div class="card">${pic(`${b.kind}${b.level + 1}`, 'big')}<div><h3>Level ${b.level + 1}</h3><p>${next(b)}</p><div class="chips">${price(state, cost)}</div></div>${button(`upgrade:${b.id}`, 'Upgrade', canPay(state, cost))}</div>`
+      : ''
+  return head(`${b.kind}${level}`, name, about) + stars + (trouble ? `<p class="wish">${trouble}</p>` : '') +
+    (b.kind === 'lodge' ? state.beavers.filter((o) => o.home === b.id).map(member).join('') : '') +
+    (b.kind === 'barn' ? shelf(state) : '') + (b.kind === 'kitchen' && b.level > 0 ? recipes(state) : '') +
+    (b.kind === 'holt' && otterHere(state) ? `<div class="row">${button('open:otter', 'Visit Olive')}</div>` : '') +
+    upgrade + `<div class="row">${button(`move:${b.id}`, `${sign('move')} Move`, true, 'plain')}</div>`
+}
+
+function next(b: Building): string {
+  if (b.kind === 'lodge') return LODGE_NEXT[b.level - 1] ?? ''
+  if (b.kind === 'barn') return `Holds ${BALANCE.barnSpace[b.level]} of everything.`
+  return `Works ${Math.round(BALANCE.machineSpeedPerLevel * b.level * 100)}% faster than at first.`
+}
+
+export function problem(state: BaseState, b: Building): string {
+  if (b.kind === 'holt' && !otterHere(state)) return 'Nobody lives here yet. Somebody might, if the lake were deeper.'
+  if (b.kind === 'lodge' || b.kind === 'barn' || b.kind === 'kitchen') return ''
+  if (!isActive(state, b)) return 'Too dry here. Move it closer to the dam, or raise the dam.'
+  const lack = missing(state, b)
+  if (lack === 'in') return 'Dig a canal that brings logs here.'
+  return lack === 'out' ? 'Dig a canal from here to the barn.' : ''
+}
+
+const shelf = (state: BaseState): string =>
+  `<p class="sub">Room for ${storageCap(state)} of everything.</p><div class="shelf">${GOODS.map((g) => `<div>${pic(g)}<b>${state.stock[g]}</b><span>${GOOD_NAMES[g]}</span></div>`).join('')}</div>`
+
+function recipes(state: BaseState): string {
+  const { cooking, ready } = state.kitchen
+  return DISHES.map((dish: Dish) => {
     const { needs, seconds } = BALANCE.recipes[dish]
-    const fan = dish === FAVOURITE.otter ? 'Olive' : 'Benny'
-    const free = !cooking && !ready
-    const action = ready === dish
-      ? button('collect', 'Pick up')
-      : cooking === dish
-        ? '<div class="bar" role="progressbar" aria-label="Cooking"><i></i></div>'
-        : button(`cook:${dish}`, `Cook <small>${seconds}s</small>`, free && canPay(state, needs))
-    return `<div class="card">${pic(dish, 'big')}<div><h3>${NAMES[dish]}</h3><p>${fan}’s favourite</p><div class="chips">${price(state, needs)}</div></div>${action}</div>`
-  }
-  return title('Kitchen', 'Uses goods straight from the barn.') + DISHES.map(recipe).join('')
+    const action = ready === dish ? button('collect', 'Pick up')
+      : cooking === dish ? '<div class="bar" role="progressbar" aria-label="Cooking"><i data-cooking></i></div>'
+      : button(`cook:${dish}`, `Cook <small>${seconds}s</small>`, !cooking && !ready && canPay(state, needs))
+    return `<div class="card">${pic(dish, 'big')}<div><h3>${GOOD_NAMES[dish]}</h3><p>${dish === FAVOURITE.otter ? 'Olive loves it' : 'Beavers love it'}</p><div class="chips">${price(state, needs)}</div></div>${action}</div>`
+  }).join('')
 }
 
 function dam(state: BaseState): string {
   const cost = damCost(state)
-  const next = ['The otter can move in, and more land gets water.', 'The whole valley turns green, with a second sawmill.'][state.damLevel - 1]
-  const levels = BALANCE.canalReach.map((_, i) => `<i class="${i < state.damLevel ? 'on' : ''}"></i>`).join('')
-  return title(`Dam level ${state.damLevel}`, next ?? 'As high as it goes. The whole valley has water!') +
-    `<div class="gauge" aria-hidden="true">${levels}</div>` +
+  const after = ['Water reaches further, more buildings, and a deeper lake may attract somebody…', 'The whole valley turns green, with room for four families.'][state.damLevel - 1]
+  const levels = BALANCE.waterWidth.map((_, i) => `<i class="${i < state.damLevel ? 'on' : ''}"></i>`).join('')
+  return head('dam', `Dam level ${state.damLevel}`, after ?? 'As high as it goes. The whole valley has water!') + `<div class="gauge" aria-hidden="true">${levels}</div>` +
     (cost ? `<div class="row">${price(state, cost)}${button('dam', 'Raise the dam', canPay(state, cost))}</div>` : '')
 }
 
-function friend(state: BaseState, animal: Animal): string {
-  const who = PEOPLE[animal]
-  const dish = FAVOURITE[animal]
-  const full = state.hearts[animal] >= BALANCE.maxHearts
-  const wish = full
-    ? `${who.name} adores you!`
-    : `Loves ${who.love}. Every heart ${who.perk}.`
-  return `<div class="friend">${pic(state.hearts[animal] ? `${animal}Happy` : animal)}<div>${title(who.name, who.role)}${hearts(state.hearts[animal])}</div></div>` +
-    `<p class="wish">${wish}</p>` +
-    (full ? '' : `<div class="row">${price(state, { [dish]: 1 })}${button(`feed:${animal}`, `Give ${who.love}`, state.stock[dish] > 0)}</div>`)
+const role = (b: Beaver): string => (b.grown ? `${JOB_WORDS[b.job].name}${b.tier > 1 ? `, ${b.tier === 3 ? 'golden' : 'leather'} gear` : ''}` : 'Too young to work')
+const member = (b: Beaver): string =>
+  `<button class="card tap" data-act="open:beaver:${b.id}">${pic(beaverPic(b), 'big')}<div><h3>${b.name}</h3><p>${role(b)}</p></div>${b.grown ? '<span class="more">Job</span>' : ''}</button>`
+
+function beaver(b: Beaver): string {
+  const jobs = JOBS.map((job) =>
+    `<button class="tile" data-act="job:${b.id}:${job}" aria-pressed="${b.job === job}">${pic(beaverPic({ ...b, job }))}<b>${JOB_WORDS[job].name}</b><small>${JOB_WORDS[job].about}</small></button>`)
+  return head(beaverPic(b), b.name, role(b)) +
+    (b.grown ? `<div class="tiles two">${jobs.join('')}</div>` : '<p class="wish">Upgrade the lodge and this little one grows up.</p>')
 }
 
-function hut(state: BaseState): string {
-  const cost = hutCost(state)
-  if (!cost) return '<p class="wish">Benny’s lodge is as cosy as can be.</p>'
-  return `<div class="card flat">${pic(state.hutLevel === 1 ? 'hut2' : 'hut3', 'big')}<div><h3>Improve the lodge</h3><p>Benny walks and repairs faster.</p><div class="chips">${price(state, cost)}</div></div>${button('hut', 'Improve', canPay(state, cost))}</div>`
+function village(state: BaseState): string {
+  return title('Your village', 'Every heart makes everybody work faster.') + gift(state, 'village') + state.beavers.map(member).join('') +
+    (otterHere(state) ? `<button class="card tap" data-act="open:otter">${pic('otter', 'big')}<div><h3>Olive</h3><p>Fisher of the lake</p></div></button>` : '')
 }
+const otter = (state: BaseState): string => head('otter', 'Olive', 'Fisher of the lake. Every heart makes the canals flow faster.') + gift(state, 'otter')
 
-const emptyHolt = () =>
-  `<div class="hero low">${pic('holtEmpty')}</div>` + title('An empty holt', 'Somebody might move in if the pond were a little deeper. Raise the dam to find out who.')
-
-function friends(state: BaseState): string {
-  const row = (animal: Animal) =>
-    `<button class="card tap" data-act="open:${animal}">${pic(animal, 'big')}<div><h3>${PEOPLE[animal].name}</h3><p>${PEOPLE[animal].role}</p>${hearts(state.hearts[animal])}</div></button>`
-  return title('Friends', 'Cook their favourite dish to win their hearts.') + row('beaver') +
-    (otterHere(state) ? row('otter') : `<div class="card unknown">${pic('otter', 'big')}<div><h3>Who could it be?</h3><p>Likes a deeper pond than this.</p></div></div>`)
+function gift(state: BaseState, friend: Friend): string {
+  const dish = FAVOURITE[friend]
+  if (state.hearts[friend] >= BALANCE.maxHearts) return hearts(BALANCE.maxHearts)
+  return `<div class="gift">${hearts(state.hearts[friend])}${button(`feed:${friend}`, `Share ${GOOD_NAMES[dish].toLowerCase()} ${pic(dish)}`, state.stock[dish] > 0)}</div>`
 }

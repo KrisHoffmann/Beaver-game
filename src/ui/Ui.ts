@@ -1,16 +1,19 @@
 import { BALANCE } from '../sim/balance'
-import { canPay, damCost, type BaseState } from '../sim/base'
-import { RAW_GOODS } from '../sim/goods'
+import { canPay, damCost, storageCap, type BaseState } from '../sim/base'
+import { fits } from '../sim/build'
+import { BUILDINGS, DECOR } from '../sim/catalog'
+import { GOODS } from '../sim/goods'
 import { isMuted, sfx, toggleMute } from '../sfx'
+import type { Mode } from '../game/mode'
 import type { Hint } from './hint'
-import { NAMES, pic, price, sheetHtml, type Sheet } from './sheets'
+import { develop, pic, sign } from './pics'
+import { price, sheetHtml, type Sheet } from './sheets'
+import { BUILDING_WORDS, DECOR_WORDS, GOOD_NAMES } from './words'
 import './style.css'
-
-export type Tool = 'dig' | 'remove'
 
 /** Interface on top of the game canvas. It shows state and reports what the player presses. */
 export class Ui {
-  private readonly root: HTMLElement
+  readonly root: HTMLElement
   private readonly shown = new Map<string, string>()
   private sheet: Sheet | null = null
   private message = ''
@@ -24,18 +27,16 @@ export class Ui {
     this.root = document.createElement('div')
     this.root.id = 'ui'
     this.root.innerHTML = `
-      <header><div class="stock" data-part="stock"></div>
-        <div class="tools"><button class="round" data-act="mute" data-part="mute"></button>
-        <button class="round" data-act="open:menu" aria-label="Menu">${pic('menu')}</button></div></header>
+      <div class="labels" data-part="labels"></div>
+      <header><div class="stock" data-part="stock"></div></header>
+      <aside><div class="tools"><button class="square" data-act="mute" data-part="mute"></button>
+        <button class="square" data-act="open:menu" aria-label="Menu">${sign('menu')}</button></div>
+        <canvas class="map" data-part="map" aria-label="Map of the valley"></canvas></aside>
       <div class="say" data-part="say" role="status"></div>
-      <footer>
-        <div class="switch" data-part="switch"></div>
-        <button class="btn dam" data-act="open:dam" data-part="dam"></button>
-        <button class="round big" data-act="open:friends" aria-label="Friends">${pic('friends')}</button>
-      </footer>
-      <div class="scrim" data-act="close" data-part="scrim"></div>
+      <footer data-part="bar"></footer>
+      <div class="scrim" data-act="close"></div>
       <section class="sheet" data-part="sheet" role="dialog" aria-modal="true" aria-label="Details" inert>
-        <button class="round close" data-act="close" aria-label="Close">${pic('close')}</button><div data-part="content"></div></section>`
+        <button class="square close" data-act="close" aria-label="Close">${sign('close')}</button><div data-part="content"></div></section>`
     parent.append(this.root)
 
     // Compare where a press starts and ends, because the content may refresh in between.
@@ -46,9 +47,11 @@ export class Ui {
       if (action && action === this.pressed) this.act(action, target)
       this.pressed = null
     })
+    // Scrolling a sheet must not press what is under the finger.
+    this.root.addEventListener('pointercancel', () => (this.pressed = null))
     // Keyboard presses arrive as clicks without a pointer.
     this.root.addEventListener('click', (e) => e.detail === 0 && this.act(actionOf(e.target), e.target))
-    window.addEventListener('keydown', (e) => e.key === 'Escape' && this.close())
+    window.addEventListener('keydown', (e) => e.key === 'Escape' && (this.isOpen ? this.close() : this.onAction('mode:look')))
   }
 
   get isOpen(): boolean {
@@ -56,6 +59,7 @@ export class Ui {
   }
 
   open(sheet: Sheet, message = ''): void {
+    if (this.sheet !== sheet) this.part('sheet').scrollTop = 0
     this.sheet = sheet
     this.message = message
     this.part('sheet').inert = false
@@ -65,8 +69,7 @@ export class Ui {
 
   close(): void {
     // Olive waits for an answer.
-    if (this.sheet === 'hello') return
-    this.dismiss()
+    if (this.sheet !== 'hello') this.dismiss()
   }
 
   dismiss(): void {
@@ -75,31 +78,25 @@ export class Ui {
     this.root.classList.remove('open')
   }
 
-  update(state: BaseState, tool: Tool, hint: Hint): void {
-    // Dishes are shown in the kitchen, the barn and with the animals.
-    const known = RAW_GOODS.filter((g) => state.damLevel > 1 || g === 'log' || g === 'plank')
-    this.set('stock', known.map((g) => `<span class="pill" data-good="${g}">${pic(g, '', NAMES[g])}<b>${state.stock[g]}</b></span>`).join(''))
+  update(state: BaseState, mode: Mode, hint: Hint): void {
+    // Dishes are shown in the barn and the kitchen.
+    const known = GOODS.filter((g) => g !== 'pie' && g !== 'jam' && (state.damLevel > 1 || (g !== 'fish' && g !== 'berry')))
+    const cap = storageCap(state)
+    this.set('stock', known.map((g) => `<span class="pill ${state.stock[g] >= cap ? 'full' : ''}" data-good="${g}">${pic(g, '', GOOD_NAMES[g])}<b>${state.stock[g]}</b></span>`).join(''))
     for (const good of known) {
       const now = state.stock[good]
       if (now > (this.lastStock[good] ?? now)) this.pop(this.part('stock').querySelector(`[data-good="${good}"]`))
       this.lastStock[good] = now
     }
-
-    this.set('say', `${pic(hint.who)}<p>${hint.text}</p>`, true)
-    this.set('mute', pic(isMuted() ? 'mute' : 'sound', '', isMuted() ? 'Turn sound on' : 'Turn sound off'))
-    const choice = (name: Tool, icon: 'shovel' | 'fill', label: string) =>
-      `<button data-act="tool:${name}" aria-pressed="${tool === name}">${pic(icon)}<span>${label}</span></button>`
-    this.set('switch', choice('dig', 'shovel', 'Dig') + choice('remove', 'fill', 'Fill'))
-
-    const cost = damCost(state)
-    this.set('dam', `${pic('dam')}<span>${cost ? 'Raise dam' : 'Dam complete'}<em>${cost ? price(state, cost) : 'Level 3'}</em></span>`)
-    this.part('dam').classList.toggle('ready', cost !== null && canPay(state, cost))
+    this.set('say', `${pic(hint.who)}<p>${hint.text}</p>`)
+    this.set('mute', sign(isMuted() ? 'mute' : 'sound', isMuted() ? 'Turn sound on' : 'Turn sound off'))
+    this.set('bar', bar(state, mode))
 
     if (!this.sheet) return
     this.set('content', sheetHtml(this.sheet, state, this.message))
-    const bar = this.root.querySelector<HTMLElement>('.bar i')
+    const progress = this.root.querySelector<HTMLElement>('[data-cooking]')
     const { cooking, secondsLeft } = state.kitchen
-    if (bar && cooking) bar.style.width = `${100 - (secondsLeft / BALANCE.recipes[cooking].seconds) * 100}%`
+    if (progress && cooking) progress.style.width = `${100 - (secondsLeft / BALANCE.recipes[cooking].seconds) * 100}%`
   }
 
   private act(action: string | null, target: EventTarget | null): void {
@@ -118,21 +115,41 @@ export class Ui {
   }
 
   /** Update a part only when its content changed. */
-  private set(name: string, html: string, animate = false): void {
+  private set(name: string, html: string): void {
     if (this.shown.get(name) === html) return
     this.shown.set(name, html)
     this.part(name).innerHTML = html
-    if (animate) this.pop(this.part(name), 1.03)
+    develop(this.part(name))
   }
 
-  private pop(element: Element | null, size = 1.16): void {
+  private pop(element: Element | null): void {
     if (matchMedia('(prefers-reduced-motion: reduce)').matches) return
-    element?.animate([{ scale: 1 }, { scale: size }, { scale: 1 }], { duration: 220, easing: 'ease-out' })
+    element?.animate([{ scale: 1 }, { scale: 1.14 }, { scale: 1 }], { duration: 220, easing: 'ease-out' })
   }
 
-  private part(name: string): HTMLElement {
+  part(name: string): HTMLElement {
     return this.root.querySelector<HTMLElement>(`[data-part="${name}"]`)!
   }
+}
+
+/** The bottom bar: tools, or the choices for what is being placed. */
+function bar(state: BaseState, mode: Mode): string {
+  if (mode.kind === 'place') {
+    const moving = state.buildings.find((b) => b.id === mode.moving)
+    const allowed = fits(state, mode.building, mode.at, moving)
+    return `<div class="placing"><button class="btn danger icon" data-act="mode:look" aria-label="Cancel">${sign('close')}</button>
+      <div><b>${BUILDING_WORDS[mode.building].name}</b><div class="chips">${moving ? '<span class="free">Moving is free</span>' : price(state, BUILDINGS[mode.building].costs[0]!)}</div></div>
+      <button class="btn go" data-act="confirm" ${allowed ? '' : 'aria-disabled="true"'}>${sign('check')} ${moving ? 'Put here' : 'Build here'}</button></div>`
+  }
+  if (mode.kind === 'decor') {
+    return `<div class="placing">${pic(mode.decor, 'big')}<div><b>${DECOR_WORDS[mode.decor].name}</b><div class="chips">${price(state, DECOR[mode.decor])}</div></div><button class="btn go" data-act="mode:look">Done</button></div>`
+  }
+  const cost = damCost(state)
+  const tool = (action: string, picture: string, label: string, on = false, extra = '') =>
+    `<button class="tool ${extra}" data-act="${action}" ${action.startsWith('mode') ? `aria-pressed="${on}"` : ''}>${pic(picture)}<span>${label}</span></button>`
+  const toggle = (kind: 'dig' | 'clear', label: string) => tool(`mode:${mode.kind === kind ? 'look' : kind}`, kind, mode.kind === kind ? 'Done' : label, mode.kind === kind)
+  return `<nav>${tool('open:build', 'build', 'Build')}${toggle('dig', 'Canal')}${toggle('clear', 'Clear')}
+    ${tool('open:dam', 'dam', 'Dam', false, cost && canPay(state, cost) ? 'ready' : '')}${tool('open:village', 'beaver-helper-1-1', 'Beavers')}</nav>`
 }
 
 const actionOf = (target: EventTarget | null): string | null =>

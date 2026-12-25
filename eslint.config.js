@@ -10,7 +10,7 @@ export default tseslint.config(
     // The simulation must stay pure: no engine, no browser, no hidden clock or randomness.
     files: ['src/sim/**/*.ts'],
     rules: {
-      'no-restricted-imports': ['error', { paths: ['phaser'], patterns: ['**/scenes/*'] }],
+      'no-restricted-imports': ['error', { paths: ['three'], patterns: ['**/world/*', '**/models/*', '**/ui/*', '**/game/*'] }],
       'no-restricted-globals': ['error', 'window', 'document', 'localStorage', 'performance'],
       'no-restricted-properties': [
         'error',

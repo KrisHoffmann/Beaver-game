@@ -1,0 +1,81 @@
+import { Group, Mesh } from 'three'
+import { C } from '../models/palette'
+import { stoneWalls } from '../models/parts'
+import { Vox, noise } from '../models/voxel'
+import type { BaseState } from '../sim/base'
+import { DAM_LEFT, DAM_RIGHT, DAM_ROW } from '../sim/map'
+import type { Particles } from './Particles'
+import { BLOCK, blocks } from './view'
+
+/** Height of the wall per dam level. */
+export const WALL_HEIGHT = [0.9, 1.5, 2.1]
+const LENGTH = (DAM_RIGHT - DAM_LEFT + 1) * 10
+
+/** The dam: stacked trunks with stone buttresses. A higher level looks sturdier. */
+export class DamWall {
+  readonly group = new Group()
+  private level = 0
+  private mesh = new Mesh()
+  private bounce = 0
+
+  constructor(private readonly particles: Particles) {
+    this.group.position.set(DAM_LEFT, 0, DAM_ROW)
+    this.group.add(this.mesh)
+  }
+
+  update(state: BaseState, seconds: number): void {
+    if (state.damLevel !== this.level) {
+      this.group.remove(this.mesh)
+      this.mesh.geometry.dispose()
+      this.mesh = new Mesh(damModel(state.damLevel).mesh(BLOCK), blocks)
+      this.mesh.castShadow = this.mesh.receiveShadow = true
+      this.group.add(this.mesh)
+      this.bounce = this.level ? 1 : 0
+      this.level = state.damLevel
+    }
+    this.bounce = Math.max(0, this.bounce - seconds * 1.4)
+    this.mesh.scale.y = 1 - this.bounce ** 2 * 0.35
+    for (const leak of state.leaks) {
+      for (let i = 0; i < 2; i++) {
+        this.particles.add({
+          x: leak.x + 0.5 + (Math.random() - 0.5) * 0.2, y: 0.6, z: DAM_ROW + 1.02,
+          vx: (Math.random() - 0.5) * 0.5, vy: 0.5, vz: 1.4 + Math.random() * 0.6,
+          fall: 5, life: 0.55, size: 0.13, colour: Math.random() < 0.4 ? 0xcfeaf0 : 0x4f9fb8,
+        })
+      }
+    }
+  }
+}
+
+function damModel(level: number): Vox {
+  const v = new Vox()
+  const height = Math.round(WALL_HEIGHT[level - 1]! * 10)
+  for (let row = 0; row * 3 < height; row++) {
+    // Trunks of uneven length, the lower ones sticking out further
+    const front = 8 - Math.floor((row * 3) / Math.max(1, height / 3))
+    for (let x = 0, i = 0; x < LENGTH; i++) {
+      const length = Math.min(LENGTH - x, 14 + Math.floor(noise(i, row, 5) * 16))
+      const tone = [C.wood, 0x7a5232, 0x936743, 0x6b4a2f][Math.floor(noise(i, row, 9) * 4)]!
+      const depth = front + (noise(i, row, 2) > 0.6 ? 1 : 0)
+      v.box(x, row * 3, 1, length, 3, depth, tone, 0.07).cut(x, row * 3 + 2, depth, length, 1, 1)
+      v.box(x, row * 3, depth, 1, 2, 1, C.pale)
+      x += length
+    }
+  }
+  // Mud and grass on top, stones at the foot
+  for (let x = 0; x < LENGTH; x++) {
+    v.box(x, height, 1, 1, 1, 6, noise(x, 1) > 0.45 ? C.moss : C.dirt, 0.08)
+    if (noise(x, 7) > 0.82) v.box(x, 0, 9, 2, 1 + Math.floor(noise(x, 8) * 2), 1, C.stone)
+  }
+  const step = level === 1 ? 50 : level === 2 ? 40 : 25
+  for (let x = step / 2; x < LENGTH; x += step) {
+    const at = Math.round(x) - 2
+    if (level === 1) v.box(at, 0, 8, 2, height + 3, 2, C.bark).box(at, height + 3, 8, 2, 1, 2, C.pale)
+    else {
+      stoneWalls(v, at - 1, 0, 5, 5, height + 1, 5)
+      v.box(at - 1, height + 1, 5, 5, 1, 5, C.stoneLight)
+      if (level === 3) v.box(at + 1, height + 2, 7, 1, 3, 1, C.bark).box(at, height + 5, 6, 3, 2, 3, C.glow, 0).box(at, height + 7, 6, 3, 1, 3, C.iron)
+    }
+  }
+  return v
+}

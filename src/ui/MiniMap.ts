@@ -1,0 +1,66 @@
+import { hasWater, type BaseState } from '../sim/base'
+import { BUILDINGS, type BuildingKind } from '../sim/catalog'
+import { BOULDERS, COLS, DAM_LEFT, DAM_RIGHT, DAM_ROW, ROWS, tileAt } from '../sim/map'
+
+const SCALE = 6
+const COLOURS: Record<BuildingKind, string> = {
+  lodge: '#d9583f', barn: '#e0a63c', sawmill: '#c98d54', nursery: '#3f7a34', berries: '#7a55c0', kitchen: '#3f8f88', holt: '#6a4a37',
+}
+
+/** The whole valley at a glance. Touch it to go somewhere. */
+export class MiniMap {
+  private readonly land = document.createElement('canvas')
+  private drawnAt = -1
+
+  constructor(private readonly canvas: HTMLCanvasElement, goTo: (x: number, z: number) => void) {
+    canvas.width = this.land.width = COLS * SCALE
+    canvas.height = this.land.height = ROWS * SCALE
+    const go = (e: PointerEvent) => {
+      const { left, top, width, height } = canvas.getBoundingClientRect()
+      goTo(((e.clientX - left) / width) * COLS, ((e.clientY - top) / height) * ROWS)
+    }
+    canvas.addEventListener('pointerdown', (e) => {
+      canvas.setPointerCapture(e.pointerId)
+      go(e)
+    })
+    canvas.addEventListener('pointermove', (e) => canvas.hasPointerCapture(e.pointerId) && go(e))
+  }
+
+  update(state: BaseState, corners: { x: number; z: number }[], time: number): void {
+    if (time - this.drawnAt > 0.4 || this.drawnAt < 0) {
+      this.drawnAt = time
+      this.drawLand(state)
+    }
+    const g = this.canvas.getContext('2d')!
+    g.drawImage(this.land, 0, 0)
+    g.strokeStyle = '#fff6dc'
+    g.lineWidth = 5
+    g.beginPath()
+    corners.forEach(({ x, z }, i) => g[i ? 'lineTo' : 'moveTo'](x * SCALE, z * SCALE))
+    g.closePath()
+    g.stroke()
+  }
+
+  private drawLand(state: BaseState): void {
+    const g = this.land.getContext('2d')!
+    const box = (x: number, y: number, w: number, h: number, colour: string) => {
+      g.fillStyle = colour
+      g.fillRect(x * SCALE, y * SCALE, w * SCALE, h * SCALE)
+    }
+    box(0, 0, COLS, DAM_ROW + 1, '#3d5c38')
+    for (let y = DAM_ROW + 1; y < ROWS; y++) for (let x = 0; x < COLS; x++) box(x, y, 1, 1, hasWater(state, { x, y }) ? '#76994a' : '#a89a5e')
+    box(DAM_LEFT, 0, DAM_RIGHT - DAM_LEFT + 1, DAM_ROW, '#3f8fa3')
+    box(DAM_LEFT, DAM_ROW, DAM_RIGHT - DAM_LEFT + 1, 1, '#7a5232')
+    for (const { x, y } of state.trees) box(x, y, 1, 1, '#45682f')
+    for (const { x, y } of BOULDERS) box(x, y, 1, 1, '#b3aea4')
+    state.decor.forEach((d, i) => d === 'path' && box(tileAt(i).x, tileAt(i).y, 1, 1, '#c4bda9'))
+    state.canals.forEach((c, i) => c && box(tileAt(i).x, tileAt(i).y, 1, 1, '#5cb4cc'))
+    for (const { kind, x, y } of state.buildings) {
+      const { size } = BUILDINGS[kind]
+      box(x - 0.2, y - 0.2, size + 0.4, size + 0.4, '#2b211a')
+      box(x, y, size, size, COLOURS[kind])
+    }
+    for (const { x } of state.leaks) box(x - 0.5, DAM_ROW - 0.5, 2, 2, '#ff5a3c')
+    for (const b of state.beavers) box(b.x, b.y, 1, 1, '#fff6dc')
+  }
+}
