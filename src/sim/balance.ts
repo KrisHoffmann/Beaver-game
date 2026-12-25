@@ -1,4 +1,4 @@
-import type { Amounts, Dish } from './goods'
+import type { Amounts, Dish, Ore } from './goods'
 
 // Every tunable number lives here, except building costs (catalog.ts). All values are first guesses.
 export const BALANCE = {
@@ -14,26 +14,32 @@ export const BALANCE = {
   canalSpeedBase: 1.2,
   canalSpeedPerLevel: 0.3,
   /** Size of the watered land below the dam, per dam level: half the width, and the depth. */
-  waterWidth: [11, 16, 26, 30, 34, 40],
-  waterDepth: [12, 17, 34, 38, 42, 46],
+  waterWidth: [11, 16, 26, 30, 34, 40, 44, 48, 52],
+  waterDepth: [12, 17, 34, 38, 42, 46, 50, 54, 58],
   /** Watered land lost per open leak. It never shrinks below dam level 1. */
   leakLoss: 1.5,
 
   /** Leaks start at dam level 2, so the first minutes stay calm. */
   leakFromDamLevel: 2,
-  leakEverySeconds: [60, 60, 45, 45, 40, 40],
+  leakEverySeconds: [60, 60, 45, 45, 40, 40, 40, 35, 35],
   maxLeaks: 3,
   repairSeconds: 5,
-  /** From level 3 on this needs more storage than one small barn, so the whole village has to grow along. */
+  /**
+   * There are no waiting times: a higher level simply takes more farming. Measured with real players, one connected
+   * tree farm gives about 20 planks a minute, so planks alone never slow a good village down. Storage and ore do.
+   */
   damCosts: [
     { plank: 10, stone: 15 },
     { log: 80, plank: 100, stone: 100 },
-    { log: 250, plank: 600, stone: 600 },
-    { plank: 2000, stone: 2000, iron: 200 },
-    { plank: 4000, stone: 4000, gold: 250, crystal: 120 },
+    { plank: 1200, stone: 900, iron: 60 },
+    { plank: 2200, stone: 2000, iron: 800 },
+    { plank: 4000, stone: 3500, iron: 1500, gold: 800, crystal: 300 },
+    { plank: 8000, stone: 7000, iron: 3000, gold: 2500, crystal: 1200 },
+    { plank: 14000, stone: 10000, iron: 5000, gold: 5000, crystal: 3500 },
+    { plank: 20000, stone: 16000, iron: 9000, gold: 9000, crystal: 8000 },
   ] as Amounts[],
   /** Nights the village must have survived before each of those upgrades. */
-  damNights: [0, 1, 2, 4, 7],
+  damNights: [0, 1, 2, 4, 7, 10, 13, 16],
 
   walkSpeed: 1.7,
   /** Walking on a path is faster. */
@@ -47,7 +53,10 @@ export const BALANCE = {
   veinGoods: 3,
   /** Animals that can work at the same deposit. */
   minersPerDeposit: 3,
-  mineSeconds: 5,
+  /** Harder ore takes longer to cut, and asks for experienced miners: every rank they lack makes it slower still. */
+  mineSeconds: { stone: 6, iron: 9, gold: 14, crystal: 22 } as Record<Ore, number>,
+  oreRank: { stone: 0, iron: 1, gold: 2, crystal: 3 } as Record<Ore, number>,
+  slowPerMissingRank: 0.5,
   buildSeconds: 3,
   /** Goods carried per trip, and extra per outfit tier. */
   carry: 3,
@@ -72,7 +81,7 @@ export const BALANCE = {
   /** Other goods that can queue inside a sawmill on their way through. */
   passBuffer: 3,
   /** Storage per good, per barn level. */
-  barnSpace: [60, 120, 240, 480, 800, 1200],
+  barnSpace: [60, 120, 240, 480, 800, 1200, 1800, 2600],
 
   /** Night raids. The player decides when night falls; nothing is ever stolen while away. */
   raid: {
@@ -80,6 +89,8 @@ export const BALANCE = {
     foxes: 2,
     foxesPerNight: 1,
     mostFoxes: 16,
+    /** From these nights on they come from one, two and three sides. */
+    frontsFromNight: [1, 2, 5],
     health: 5,
     /** Health grows by this factor every night, so defence has to keep growing too. */
     healthGrowth: 1.12,
@@ -133,14 +144,14 @@ export const BALANCE = {
   parcel: { most: 20, rare: { iron: 10, gold: 5, crystal: 3 }, guardCost: { plank: 15, stone: 15 }, guardNights: 3, guests: 3, remember: 100 },
   guild: { most: 6, perLevel: 0.08, levelsPerHall: 2 },
   guard: { damage: 2, damagePerTier: 1.2, seconds: 0.8, reach: 1.5, speed: 1.35, bruises: 5, bruisesPerTier: 2, dizzySeconds: 7 },
-  tower: { damage: [2, 3.5, 6, 11], range: [4.5, 5.5, 6.5, 7.5], seconds: 1.2, flightSeconds: 0.35 },
+  tower: { damage: [2, 3.5, 6, 11, 18, 28], range: [4.5, 5.5, 6.5, 7.5, 8, 8.5], seconds: 1.2, flightSeconds: 0.35 },
 
   /** The otter moves in once the pond is this deep. */
   otterFromDamLevel: 2,
   recipes: {
-    pie: { needs: { fish: 3, berry: 3 }, seconds: 12 },
-    jam: { needs: { berry: 5 }, seconds: 8 },
-    stew: { needs: { clam: 4, herb: 3 }, seconds: 15 },
+    pie: { needs: { fish: 3, berry: 3 }, seconds: 45 },
+    jam: { needs: { berry: 5 }, seconds: 30 },
+    stew: { needs: { clam: 4, herb: 3 }, seconds: 60 },
   } as Record<Dish, { needs: Amounts; seconds: number }>,
   maxHearts: 5,
   /** Extra canal speed (tiles per second) per otter heart. */

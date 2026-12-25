@@ -13,7 +13,7 @@ import { TRADES, newShared, type Shared } from './village'
 const SPECIES = Object.values(HOMES)
 /** Raise this when the format changes, and convert older versions in `decodeSave`. */
 export const SAVE_VERSION = 4
-const MAX_STOCK = 9999
+export const MAX_STOCK = 99_999
 
 export function encodeSave(realm: Realm): string {
   return JSON.stringify({ version: SAVE_VERSION, realm })

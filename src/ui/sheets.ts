@@ -1,5 +1,6 @@
 import { BALANCE } from '../sim/balance'
 import { canPay, canRaiseDam, damCost, damNightsLeft, isActive, otterHere, storageCap, type BaseState, type Building } from '../sim/base'
+import { frontsOf } from '../sim/fronts'
 import { belongs, countOf, limitOf, upgradeCost } from '../sim/build'
 import { BUILDINGS, BUILDING_KINDS, DECOR, DECOR_KINDS, HOMES } from '../sim/catalog'
 import { DISHES, FAVOURITE, GOODS, type Dish } from '../sim/goods'
@@ -41,8 +42,8 @@ export function sheetHtml(sheet: Sheet, realm: Realm, message: string, social: S
     case 'login': return login(social)
     case 'leave': return leave(social)
     case 'forget': return forget(social)
-    case 'otter': return head('otter', 'Olive', 'Fisher of the lake. Every heart makes the canals flow faster.') + gift(state, 'otter')
-    case 'walrus': return head('walrus', 'Wally', 'Clam diver, and he knows all about wolves. Every heart makes guards and watchtowers stronger, everywhere. The kitchen in the valley makes his clam stew.') + gift(realm.places.valley, 'walrus')
+    case 'otter': return head('otter', 'Olive', 'Fisher of the lake. Every heart makes the canals flow faster, for good.') + gift(state, 'otter')
+    case 'walrus': return head('walrus', 'Wally', 'Clam diver, and he knows all about wolves. Every heart makes guards and watchtowers stronger, everywhere and for good. The kitchen in the valley makes his clam stew.') + gift(realm.places.valley, 'walrus')
     case 'building': {
       const found = state.buildings.find((b) => b.id === Number(id))
       return found ? building(realm, state, found) : ''
@@ -51,9 +52,9 @@ export function sheetHtml(sheet: Sheet, realm: Realm, message: string, social: S
       const found = state.beavers.find((b) => b.id === Number(id))
       return found ? animal(found) : ''
     }
-    case 'menu': return menu()
+    case 'menu': return menu(state.place === 'valley')
     case 'help': return help()
-    case 'lessons': return lessons(realm.places.valley)
+    case 'lessons': return lessons(state)
     case 'intro': return intro(Number(id), realm.places.valley.buildings.some((b) => b.kind === 'sawmill'))
     case 'restart':
       return title('Start over?', social.online.name ? 'This erases your village, here and online.' : 'This erases your village on this device.') +
@@ -136,11 +137,18 @@ function dam(state: BaseState): string {
   const cost = damCost(state)
   const nights = damNightsLeft(state)
   const after = ['Water reaches further, more buildings, and a deeper lake may attract somebody…', 'The whole valley turns green, with room for eight families.',
-    'Bigger barns, more towers and faster canals.', 'Banners on the dam, and room for ten families.', 'A golden dam with crystal lights. The pride of all beavers!'][state.damLevel - 1]
+    'Bigger barns, more towers and faster canals.', 'Banners on the dam, and room for ten families.', 'A golden dam with crystal lights.', 'A band of gold along the whole dam.', 'Crystals on the crest.', 'The golden beaver! The pride of the whole valley.'][state.damLevel - 1]
   const levels = BALANCE.waterWidth.map((_, i) => `<i class="${i < state.damLevel ? 'on' : ''}"></i>`).join('')
   return head('dam', `Dam level ${state.damLevel}`, after ?? 'As high as it goes. The whole valley has water!') + `<div class="gauge" aria-hidden="true">${levels}</div>` +
     (cost && nights ? `<p class="wish">First survive ${nights} more ${nights === 1 ? 'night' : 'nights'}. A bigger village must be able to defend itself.</p>` : '') +
     (cost ? `<div class="row">${price(state, cost)}${button('dam', 'Raise the dam', canRaiseDam(state))}</div>` : '')
+}
+
+/** Where they will come from, so the player can prepare. */
+function tracks(state: BaseState): string {
+  const names = { west: 'left', east: 'right', south: 'bottom' }
+  const sides = frontsOf(state).map((f) => names[f.side])
+  return sides.length ? `<p class="wish">Fresh tracks at the <b>${sides.join(', ').replace(/, (?=[^,]*$)/, ' and ')}</b> of the map. The orange marks on the small map show where.</p>` : ''
 }
 
 function night(state: BaseState): string {
@@ -152,6 +160,7 @@ function night(state: BaseState): string {
   const home = state.place === 'valley'
   return head(words.raider, `Night ${state.nights + 1}`, `${words.raiders} come for your barn. Chase most of them off to win. ${home ? 'If you lose, they damage a building, but your home never falls.' : `This outpost falls after ${state.hold} more lost ${state.hold === 1 ? 'night' : 'nights'} in a row. They come by themselves too, every hour of play.`}`) +
     (chiefComes(state.nights) ? card(words.chief, `${count} ${raiders}, led by their chief`, 'The chief is strong. Beat it, and you may choose a village charm.') : card(words.raider, `${count} ${raiders}`, 'They take the easiest way to the barn.')) +
+    tracks(state) +
     card('beaver-guard-1-1', `${guards} ${guards === 1 ? 'guard' : 'guards'}, ${towers} ${towers === 1 ? 'watchtower' : 'watchtowers'}`, guards + towers ? 'Walls buy them time. Canals slow raiders down.' : 'Nobody keeps watch yet! Give a beaver the guard job or build a watchtower.') +
     `<div class="row"><span>${isEarly(state) ? `Reward, +${BALANCE.outpost.earlyBonus * 100}% for calling them early` : 'Reward'}</span>${list(rewardFor(state), 'ok')}</div>
     <div class="row">${button('close', 'Not yet', true, 'plain')}${button('raid', 'Let night fall', !state.raid)}</div>`

@@ -3,6 +3,7 @@ import { storageCap, type BaseState } from './base'
 import { drawCards } from './charms'
 import { stepGuard, stepTowers } from './defence'
 import { chaseOff, route, stepFox } from './foxes'
+import { frontsOf } from './fronts'
 import { GOODS, type Amounts, type Good } from './goods'
 import type { PlaceId } from './lands'
 import { COLS, DAM_ROW, ROWS, tileAt, tileIndex, type Tile } from './map'
@@ -126,17 +127,18 @@ function spawn(draft: BaseState, raid: Raid): void {
   raid.waiting--
   const chief = raid.waiting === 0 && chiefComes(draft.nights)
   const health = R.health * RAIDERS[draft.place].health * R.healthGrowth ** draft.nights * (chief ? R.chiefHealth : 1) * (1 - bonus(draft, 'calm'))
-  const den = draft.rock.length ? darkCorner(draft) : nearestOpen(draft, edgeTile(draft))
+  const den = draft.rock.length ? darkCorner(draft) : nearestOpen(draft, edgeTile(draft, raid))
   raid.foxes.push({ id: draft.nextId++, chief, health, full: health, den, x: den.x, y: den.y, path: route(draft, den), phase: 'in', work: 0, loot: null })
 }
 
-/** A walled road keeps one side of the outpost closed. */
-function edgeTile(draft: BaseState): Tile {
-  const side = draft.link?.kind === 'road' ? 1 + Math.floor(random(draft) * 2) : Math.floor(random(draft) * 3)
-  const along = random(draft)
-  return side === 2
-    ? { x: Math.floor(4 + along * (COLS - 8)), y: ROWS - 1 }
-    : { x: side ? COLS - 1 : 0, y: Math.floor(DAM_ROW + 4 + along * (ROWS - DAM_ROW - 6)) }
+/** The pack splits up evenly over the sides it comes from, a few tiles apart. */
+function edgeTile(draft: BaseState, raid: Raid): Tile {
+  const fronts = frontsOf(draft)
+  const { side, at } = fronts[raid.waiting % fronts.length]!
+  const aside = Math.floor(random(draft) * 5) - 2
+  return side === 'south'
+    ? { x: Math.max(0, Math.min(COLS - 1, at.x + aside)), y: at.y }
+    : { x: at.x, y: Math.max(DAM_ROW + 2, Math.min(ROWS - 1, at.y + aside)) }
 }
 
 /** In the cave they come out of the deepest tunnels that were dug. */
@@ -184,7 +186,8 @@ function finish(draft: BaseState, raid: Raid): void {
 /** After a lost night one or two buildings need repair. Nothing is ever lost for good. */
 function damage(draft: BaseState): number {
   const sound = draft.buildings.filter((b) => b.level > 0 && !b.site && !['barn', 'holt', 'walrus'].includes(b.kind))
-  const hit = sound.filter((_, i) => i === Math.floor(random(draft) * sound.length) || random(draft) < 0.2).slice(0, 2)
+  const first = Math.floor(random(draft) * sound.length)
+  const hit = sound.filter((_, i) => i === first || random(draft) < 0.2).slice(0, 2)
   for (const b of hit) b.site = { done: 0, trips: 2, repair: true }
   return hit.length
 }

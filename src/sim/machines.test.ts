@@ -8,7 +8,7 @@ import { BUILDINGS } from './catalog'
 import { collectDish, cook, feed } from './kitchen'
 import { LANDS } from './lands'
 import { tileIndex } from './map'
-import { decodeSave } from './save'
+import { MAX_STOCK, decodeSave } from './save'
 import { connections, missing } from './status'
 import { dig, machinesOnly, play, reload, t, village } from './testkit'
 
@@ -102,20 +102,20 @@ describe('dam', () => {
   it('has costs that fit in the barns', () => {
     BALANCE.damCosts.forEach((cost, i) => {
       // The best barn level that is reasonable by then, times the barns allowed at this dam level.
-      const room = BUILDINGS.barn.limit[i]! * BALANCE.barnSpace[[0, 1, 2, 4, 5][i]!]!
+      const room = BUILDINGS.barn.limit[i]! * BALANCE.barnSpace[[0, 1, 3, 4, 5, 6, 7, 7][i]!]!
       const full = village(Object.fromEntries(Object.keys(cost).map((k) => [k, room])))
       expect(canPay(full, cost)).toBe(true)
     })
   })
-  it('grows to level 6, but only after enough nights', () => {
-    const rich = { log: 9999, plank: 9999, stone: 9999, iron: 9999, gold: 9999, crystal: 9999 }
-    let state = village(rich)
+  it('grows to level 9, but only after enough nights', () => {
+    const rich = { log: 20000, plank: 20000, stone: 20000, iron: 20000, gold: 20000, crystal: 20000 }
+    let state = village()
     BALANCE.damNights.forEach((nights, i) => {
-      if (nights) expect(raiseDam({ ...state, nights: nights - 1 }).damLevel).toBe(i + 1)
-      state = raiseDam({ ...state, nights })
+      if (nights) expect(raiseDam({ ...state, nights: nights - 1, stock: { ...state.stock, ...rich } }).damLevel).toBe(i + 1)
+      state = raiseDam({ ...state, nights, stock: { ...state.stock, ...rich } })
       expect(state.damLevel).toBe(i + 2)
     })
-    expect(reload(state, 0)?.damLevel).toBe(6)
+    expect(reload(state, 0)?.damLevel).toBe(9)
     expect(raiseDam(state)).toBe(state)
   })
   it('has every number for every level', () => {
@@ -124,6 +124,9 @@ describe('dam', () => {
     for (const list of [BALANCE.waterWidth, BALANCE.waterDepth, BALANCE.leakEverySeconds]) expect(list).toHaveLength(levels)
     for (const { limit } of Object.values(BUILDINGS)) expect(limit).toHaveLength(levels)
     expect(BALANCE.barnSpace).toHaveLength(BUILDINGS.barn.costs.length)
+    for (const list of [BALANCE.tower.damage, BALANCE.tower.range]) expect(list).toHaveLength(BUILDINGS.tower.costs.length)
+    // A save must be able to hold everything the barns can.
+    expect(MAX_STOCK).toBeGreaterThan(BUILDINGS.barn.limit.at(-1)! * BALANCE.barnSpace.at(-1)!)
   })
 })
 
@@ -132,7 +135,7 @@ describe('kitchen and friendship', () => {
     const open = machinesOnly(village({ fish: 3, berry: 4 }, [['kitchen', 14, 14]], 2))
     const busy = cook(open, 'pie')
     expect(cook(busy, 'jam')).toBe(busy)
-    const served = collectDish(play(busy, 13))
+    const served = collectDish(play(busy, BALANCE.recipes.pie.seconds + 1))
     expect(served.stock).toMatchObject({ pie: 1, fish: 0, berry: 1 })
     const loved = feed(served, 'otter')
     expect(loved.hearts.otter).toBe(1)
@@ -158,7 +161,7 @@ describe('saving', () => {
     }
     const odd = { ...newBase(0), stock: { ...newBase(0).stock, plank: -5 }, damLevel: 40, beavers: [], updatedAt: 9e15 }
     const fixed = reload(odd, 1000)
-    expect(fixed).toMatchObject({ stock: { plank: 0 }, damLevel: 6, updatedAt: 1000 })
+    expect(fixed).toMatchObject({ stock: { plank: 0 }, damLevel: 9, updatedAt: 1000 })
     expect(fixed?.beavers).toHaveLength(1)
     expect(reload({ ...newBase(0), rock: [1, 2] }, 0)?.rock).toEqual([])
   })

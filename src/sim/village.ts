@@ -3,7 +3,7 @@ import { canPay, pay, type BaseState } from './base'
 import { JOBS, type Beaver, type Job } from './beaver'
 import { CHARMS, type CharmId, type Effect } from './charms'
 import type { Species } from './catalog'
-import type { Amounts } from './goods'
+import type { Amounts, Ore } from './goods'
 
 /** Everything that all places have in common. Whoever changes it raises `turn`, so the others can follow. */
 export interface Shared {
@@ -42,6 +42,10 @@ export function workSpeed(state: BaseState, beaver: Beaver, trade: Trade): numbe
   const own = (beaver.job === trade ? BALANCE.tradeBonus : 1) * (TALENTS[beaver.species][trade] ?? 1)
   return tier * village * own * (1 + rankBoost(rankOf(beaver.practice[trade] ?? 0)) + state.shared.guilds[trade] * BALANCE.guild.perLevel)
 }
+
+/** Seconds of work to cut one load of ore, for a miner with this much practice. */
+export const oreSeconds = (ore: Ore, practice = 0): number =>
+  BALANCE.mineSeconds[ore] * (1 + BALANCE.slowPerMissingRank * Math.max(0, BALANCE.oreRank[ore] - rankOf(practice)))
 
 export const defence = (state: BaseState): number =>
   1 + BALANCE.defencePerHeart * state.hearts.walrus + (state.link?.kind === 'road' ? BALANCE.outpost.roadDefence : 0)

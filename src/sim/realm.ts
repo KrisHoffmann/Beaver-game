@@ -153,10 +153,10 @@ export function buildRoad(realm: Realm): Realm {
   return put(put(realm, pay(valley, O.roadCost)), { ...snow, link: { kind: 'road', level: Math.max(1, snow.link?.level ?? 1) } })
 }
 
-/** Send a good home, out to the outpost, or keep it where it is. */
+/** Switch a good: it stays, travels to the outpost, or goes home. A new outpost mostly needs things, so that comes first. */
 export function setFlow(outpost: BaseState, good: Good): BaseState {
   const { [good]: way, ...rest } = outpost.flow
-  return { ...outpost, flow: way === 'out' ? rest : { ...rest, [good]: way === 'home' ? 'out' : 'home' } }
+  return { ...outpost, flow: way === 'home' ? rest : { ...rest, [good]: way === 'out' ? 'home' : 'out' } }
 }
 
 export const goTo = (realm: Realm, place: PlaceId): Realm => (realm.places[place] ? { ...realm, at: place } : realm)

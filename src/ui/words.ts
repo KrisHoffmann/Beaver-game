@@ -45,7 +45,7 @@ export const JOB_WORDS: Record<Job, { name: string; about: string }> = {
   builder: { name: 'Builder', about: 'Builds and repairs faster' },
   lumberjack: { name: 'Woodcutter', about: 'Only fells trees, faster' },
   guard: { name: 'Guard', about: 'Fights raiders, does no other work' },
-  miner: { name: 'Miner', about: 'Digs rock and cuts the ore you have least of' },
+  miner: { name: 'Miner', about: 'Digs rock and cuts the ore you have least of. Iron, gold and crystal ask for rank 1, 2 and 3' },
   gatherer: { name: 'Gatherer', about: 'Only picks herbs, faster' },
 }
 export const GUILD_WORDS: Record<Trade, string> = {

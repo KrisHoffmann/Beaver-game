@@ -9,7 +9,7 @@ import type { Particles } from './Particles'
 import { BLOCK, blocks } from './view'
 
 /** Height of the wall per dam level. */
-export const WALL_HEIGHT = [0.9, 1.5, 2.1, 2.4, 2.7, 3]
+export const WALL_HEIGHT = [0.9, 1.5, 2.1, 2.4, 2.7, 3, 3.2, 3.4, 3.6]
 const LENGTH = (DAM_RIGHT - DAM_LEFT + 1) * 10
 
 /** The dam: stacked trunks with stone buttresses. A higher level looks sturdier. */
@@ -76,10 +76,19 @@ function damModel(level: number, { trunks, crest }: Look): Vox {
       stoneWalls(v, at - 1, 0, 5, 5, height + 1, 5)
       v.box(at - 1, height + 1, 5, 5, 1, 5, C.stoneLight)
       if (level >= 4) v.box(at - 1, Math.round(height / 2), 10, 5, 1, 1, C.iron).box(at - 1, 2, 10, 5, 1, 1, C.iron)
-      if (level >= 5) banner(v, at + 3, height + 2, 6, 9, level === 6 ? C.teal : C.red)
-      if (level === 6) v.box(at - 1, height + 1, 5, 5, 1, 5, C.gold).box(at, height + 8, 7, 3, 2, 1, 0x6fd0d8)
+      if (level >= 5) banner(v, at + 3, height + 2, 6, 9, level >= 6 ? C.teal : C.red)
+      if (level >= 6) v.box(at - 1, height + 1, 5, 5, 1, 5, C.gold).box(at, height + 8, 7, 3, 2, 1, 0x6fd0d8)
       if (level >= 3) v.box(at + 1, height + 2, 7, 1, 3, 1, C.bark).box(at, height + 5, 6, 3, 2, 3, C.glow, 0).box(at, height + 7, 6, 3, 1, 3, C.iron)
     }
+  }
+  // The last levels: a band of gold, crystals on the crest, and the golden beaver in the middle.
+  if (level >= 7) v.box(0, height - 1, 7, LENGTH, 1, 1, C.gold)
+  if (level >= 8) for (let x = 10; x < LENGTH; x += 20) v.box(x - 1, height + 1, 3, 3, 3, 3, 0x6fd0d8).box(x, height + 4, 4, 1, 3, 1, 0x8fe0e4)
+  if (level === 9) {
+    const x = LENGTH / 2 - 5
+    v.box(x - 2, height + 1, 1, 14, 3, 8, C.stoneLight).box(x, height + 4, 2, 10, 9, 6, C.gold).box(x + 1, height + 13, 2, 8, 6, 6, C.gold)
+    v.box(x + 1, height + 19, 3, 2, 2, 2, C.gold).box(x + 7, height + 19, 3, 2, 2, 2, C.gold).box(x + 2, height + 16, 8, 1, 1, 1, C.dark, 0).box(x + 7, height + 16, 8, 1, 1, 1, C.dark, 0)
+    v.box(x + 3, height + 14, 8, 4, 2, 1, C.pale).box(x + 4, height + 12, 8, 2, 2, 1, 0xffffff, 0)
   }
   return v
 }

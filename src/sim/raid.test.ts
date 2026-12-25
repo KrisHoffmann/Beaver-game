@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { advance } from './advance'
 import type { BaseState } from './base'
 import { BARRIERS } from './catalog'
+import { frontsOf } from './fronts'
 import { tileIndex } from './map'
 import { chiefComes, packSize, rewardFor, startRaid } from './raid'
 import { play, reload, t, village } from './testkit'
@@ -51,6 +52,20 @@ describe('a night', () => {
     expect([3, 4, 5].map(chiefComes)).toEqual([false, true, false])
     expect(rewardFor(at(4)).stone).toBeGreaterThan(rewardFor(at(0)).stone!)
     expect(play({ ...startRaid({ ...ready(towers), nights: 14 }) }, 150).report?.chased).toBeLessThan(16)
+  })
+  it('comes from one side first, and from more sides later', () => {
+    const at = (nights: number): BaseState => ({ ...ready(), nights })
+    const sides = (nights: number) => new Set(frontsOf(at(nights)).map((f) => f.side)).size
+    expect([0, 1, 3, 4, 12].map(sides)).toEqual([1, 2, 2, 3, 3])
+    expect(new Set(Array.from({ length: 12 }, (_, n) => frontsOf(at(n))[0]!.side)).size).toBe(3)
+    const road = { ...at(6), place: 'snow' as const, link: { kind: 'road' as const, level: 1 } }
+    expect(frontsOf(road).some((f) => f.side === 'west')).toBe(false)
+  })
+  it('sends raiders out where the tracks were', () => {
+    const start = { ...ready(), nights: 5 }
+    const dens = play(startRaid(start), 12).raid!.foxes.map((f) => f.den)
+    expect(dens.length).toBeGreaterThan(3)
+    for (const den of dens) expect(Math.min(...frontsOf(start).map(({ at }) => Math.hypot(at.x - den.x, at.y - den.y)))).toBeLessThan(8)
   })
   it('gives stolen goods back when the thief is caught', () => {
     const night = play(startRaid(ready()), 0)

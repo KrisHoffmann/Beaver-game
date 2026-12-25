@@ -76,6 +76,8 @@ function barn(level: number): Vox {
   barrel(v, 16, 0, 17)
   if (level >= 2) barrel(v, 1, 0, 17)
   if (level >= 3) banner(v, 9, h + 9, 9, 8, C.blue)
+  if (level >= 5) v.box(1, 1, 16, 1, h, 1, C.gold).box(18, 1, 16, 1, h, 1, C.gold)
+  if (level >= 7) v.box(5, 0, 18, 2, level - 3, 2, 0x6fd0d8).box(13, 0, 18, 2, level - 3, 2, 0x8fe0e4)
   return v
 }
 
@@ -89,7 +91,8 @@ function sawmill(level: number): Vox {
   v.box(5, 1, 10, 11, 3, 4, C.plank).box(6, 4, 11, 7, 2, 2, C.bark).box(12, 4, 11, 1, 2, 2, C.pale)
   logPile(v, 3, 1, 4, 6)
   for (let i = 0; i < level + 1; i++) v.box(12, 1 + i, 5, 5, 1, 3, i % 2 ? C.pale : C.plank)
-  if (level === 3) chimney(v, 15, 9, 3, 12)
+  if (level >= 4) v.box(8, 18, 8, 4, 1, 3, level > 4 ? C.gold : C.iron)
+  if (level >= 3) chimney(v, 15, 9, 3, 12)
   return v
 }
 
@@ -99,22 +102,24 @@ function sapling(v: Vox, x: number, z: number, size: number): void {
 }
 function plot(v: Vox, level: number): void {
   v.box(0, 0, 0, 10, 1, 10, C.dirtDark, 0.1)
-  const edge = level > 1 ? C.stone : C.bark
+  const edge = level > 4 ? C.gold : level > 3 ? C.iron : level > 1 ? C.stone : C.bark
   v.box(0, 0, 0, 10, 2, 1, edge).box(0, 0, 9, 10, 2, 1, edge).box(0, 0, 0, 1, 2, 10, edge).box(9, 0, 0, 1, 2, 10, edge)
 }
 function nursery(level: number): Vox {
   const v = new Vox()
   plot(v, level)
-  sapling(v, 2, 3, level)
-  sapling(v, 7, 2, level + 1)
-  sapling(v, 5, 7, level)
+  // From level 4 on the plants stay inside their plot; the edge shows the level.
+  const size = Math.min(level, 3)
+  sapling(v, 2, 3, size)
+  sapling(v, 7, 2, size + 1)
+  sapling(v, 5, 7, size)
   return v
 }
 function berries(level: number): Vox {
   const v = new Vox()
   plot(v, level)
   for (const [x, z] of [[3, 3], [7, 4], [4, 7]] as const) {
-    v.blob(x, 3 + level * 0.4, z, 2.6, 2 + level * 0.5, 2.3, C.leaf)
+    v.blob(x, 3 + Math.min(level, 3) * 0.4, z, 2.6, 2 + Math.min(level, 3) * 0.5, 2.3, C.leaf)
     for (let i = 0; i < 3 + level * 2; i++) {
       const [bx, by, bz] = [x - 2 + ((i * 7) % 5), 3 + (i % 3), z + (i % 2 ? 2 : -1 + (i % 3))]
       if (v.has(bx, by, bz) || v.has(bx, by, bz - 1)) v.set(bx, by, bz, 0x7a55c0, 0.08)
@@ -167,13 +172,13 @@ function tower(level: number): Vox {
   for (let i = 1; i < h; i += 2) v.box(3, i, 9, 3, 1, 1, C.plank)
   // Platform with a parapet and a pile of stones to throw
   v.box(-1, h, -1, 12, 1, 12, C.plank)
-  const rail = level === 3 ? C.stone : C.wood
+  const rail = level === 6 ? C.gold : level >= 3 ? C.stone : C.wood
   v.box(-1, h + 1, 10, 12, 2, 1, rail).box(-1, h + 1, -1, 1, 2, 12, rail).box(10, h + 1, -1, 1, 2, 12, rail)
   v.box(6, h + 1, 6, 3, 2, 3, C.stoneLight).box(1, h + 1, 6, 2, 2, 2, C.glow, 0)
   for (const x of [0, 9]) for (const z of [0, 9]) v.box(x, h + 1, z, 1, 6, 1, C.bark)
   roof(v, -2, h + 7, -2, 14, 14, level === 1 ? THATCH : level === 2 ? RED : SLATE, 'z')
   if (level >= 3) banner(v, 5, h + 12, 5, 8, C.red)
-  if (level === 4) for (const x of [-1, 10]) v.box(x, h + 3, 10, 1, 4, 1, 0x6fd0d8).box(x, h - 1, 10, 1, 1, 1, C.iron)
+  if (level >= 4) for (const x of [-1, 10]) v.box(x, h + 3, 10, 1, 4, 1, 0x6fd0d8).box(x, h - 1, 10, 1, 1, 1, C.iron)
   return v
 }
 

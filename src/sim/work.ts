@@ -6,7 +6,7 @@ import { BUILDINGS } from './catalog'
 import { ORES, type Good } from './goods'
 import { LANDS, depth, veinAt } from './lands'
 import { COLS, DAM_ROW, sameTile, tileAt, tileIndex, type Tile } from './map'
-import { bonus, practise, workSpeed, type Trade } from './village'
+import { bonus, oreSeconds, practise, type Trade, workSpeed } from './village'
 import { random } from './random'
 import { beside, findPath } from './walk'
 
@@ -165,7 +165,7 @@ function perform(draft: BaseState, beaver: Beaver, task: Task, seconds: number):
     case 'mine': {
       const good = LANDS[draft.place].deposits.find((d) => sameTile(d, task.at))?.good
       if (!good) return finish(beaver)
-      if (!done('miner', BALANCE.mineSeconds)) return
+      if (!done('miner', oreSeconds(good, beaver.practice.miner))) return
       practise(beaver, 'miner', load)
       return finish(beaver, { good, count: load })
     }

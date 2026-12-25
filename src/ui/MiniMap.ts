@@ -1,3 +1,5 @@
+import { frontsOf } from '../sim/fronts'
+import { foxesKnow } from '../sim/raid'
 import { hasWater, type BaseState } from '../sim/base'
 import { BARRIERS, BUILDINGS, type BuildingKind } from '../sim/catalog'
 import { LANDS, type PlaceId } from '../sim/lands'
@@ -74,6 +76,8 @@ export class MiniMap {
       box(x, y, size, size, COLOURS[kind])
     }
     for (const { x } of state.leaks) box(x - 0.5, DAM_ROW - 0.5, 2, 2, '#ff5a3c')
+    // Tracks: where raiders will come from next.
+    if (foxesKnow(state)) for (const { at } of frontsOf(state)) box(Math.max(0, Math.min(COLS - 3, at.x - 1)), Math.min(ROWS - 3, at.y - 1), 3, 3, '#f08a24')
     for (const f of state.raid?.foxes ?? []) box(f.x - 0.5, f.y - 0.5, 2, 2, '#ff5a3c')
     for (const b of state.beavers) box(b.x, b.y, 1, 1, '#fff6dc')
   }

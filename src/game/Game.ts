@@ -211,7 +211,7 @@ export class Game {
         if (!this.colony.visit) return this.travel(goTo(this.realm, detail as PlaceId))
         this.colony.visit.realm = goTo(this.colony.visit.realm, detail as PlaceId)
         return this.ui.dismiss()
-      case 'found': return this.travel(goTo(found(this.realm, detail as Outpost, Date.now()), detail as PlaceId))
+      case 'found': return this.travel(goTo(found(this.realm, detail as Outpost, Date.now()), detail as PlaceId)), this.ui.open('lessons')
       case 'tunnel': return void (this.changeAll(digTunnel(this.realm, detail as Outpost)) && sfx.great())
       case 'road': return void (this.changeAll(buildRoad(this.realm)) && sfx.great())
       case 'flow': {

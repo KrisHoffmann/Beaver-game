@@ -12,7 +12,7 @@ import { blocks } from './view'
 const UNIT = 0.065
 type PartName = keyof FoxParts
 const PARTS: PartName[] = ['body', 'head', 'tail', 'legs', 'legsBack']
-const TOWER_TOP = [2, 2.3, 2.6, 2.9]
+const TOWER_TOP = [2, 2.3, 2.6, 2.9, 3.2, 3.5]
 
 interface Figure {
   group: Group

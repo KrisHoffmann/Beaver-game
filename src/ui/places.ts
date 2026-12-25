@@ -22,7 +22,7 @@ export function world(realm: Realm): string {
     if (place) {
       const status = place.raid ? `<b class="alarm">${words.raiders} are attacking!</b>` : `${words.raiders} in ${clock(place.threat ?? 0)}`
       return `<div class="card">${pic(words.pic, 'big')}<div><h3>${words.name}</h3><p>${status}<br>${place.beavers.length} animals. Falls after ${place.hold} more lost ${place.hold === 1 ? 'night' : 'nights'}.</p></div>${go}
-        <div class="wide">${button(`open:link:${id}`, place.link ? `${place.link.kind === 'road' ? 'Walled road' : 'Tunnel'}: choose goods` : 'Connect it to the valley', true, place.link ? 'plain' : 'go')}
+        <div class="wide">${here ? button('open:lessons', 'How does this outpost work?', true, 'plain') : ''}${button(`open:link:${id}`, place.link ? `${place.link.kind === 'road' ? 'Walled road' : 'Tunnel'}: choose goods` : 'Connect it to the valley', true, place.link ? 'plain' : 'go')}
         ${lastStand(place) || refugees(realm, id as Outpost).length ? button(`open:refuge:${id}`, lastStand(place) ? 'The last stand: who do we save?' : 'Bring everybody back', true, lastStand(place) ? 'danger' : 'go') : ''}</div></div>`
     }
     const lock = foundLock(realm, id)

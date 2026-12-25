@@ -13,7 +13,7 @@ import type { Mode } from '../game/mode'
 import { esc } from './bits'
 import { byTouch } from './guide'
 import type { Social } from './colony'
-import { hasWalls } from './lessons'
+import { dugOut, hasWalls } from './lessons'
 import { DECOR_WORDS, PLACE_WORDS } from './words'
 
 export interface Hint {
@@ -56,7 +56,8 @@ export function hintFor(realm: Realm, mode: Mode, { visiting, online }: Social):
   if (last) return beaver(`The ${PLACE_WORDS[last.place].name.toLowerCase()} is about to fall! Tap World and choose who we save.`)
   if (online.parcels.length) return beaver('A parcel from a friend! Tap Colony to open it.')
   if (state.shared.offer) return beaver('We beat a chief! Tap Charm and choose a card.')
-  if (state.leaks.length > 0) return beaver('A leak in the dam! Helpers and builders fix it.')
+  // One leak is everyday work. Do not let it hide better advice.
+  if (state.leaks.length > 1) return beaver('The dam leaks in more than one place! Helpers and builders fix it.')
   const has = (kind: BuildingKind) => countOf(state, kind) > 0
   const lacks = (kind: BuildingKind, side: 'in' | 'out') => state.buildings.some((b) => b.kind === kind && missing(state, b) === side)
   const affordable = (kind: BuildingKind) => canPay(state, BUILDINGS[kind].costs[0]!)
@@ -130,8 +131,8 @@ const cutOff = (state: BaseState): boolean =>
 
 function outpostHint(state: BaseState, say: (text: string) => Hint): Hint {
   const guarded = state.beavers.some((b) => b.job === 'guard') || countOf(state, 'tower') > 0
-  if (!state.link) return say('Tap World and connect us to the valley, so goods can travel.')
-  if (state.place === 'cave' && !state.rock.includes(2) && state.rock.filter((r) => r === 0).length < 420) return say('Tap Mine and drag a tunnel to the ore you see in the rock.')
+  if (!state.link) return { ...say('Everything we find stays here! Tap World and connect us to the valley.'), press: ['open:world', `open:link:${state.place}`, `tunnel:${state.place}`] }
+  if (state.place === 'cave' && !state.rock.includes(2) && dugOut(state) < 5) return { ...say('Tap Mine and drag a tunnel to the ore you see in the rock.'), press: ['mode:mine'] }
   if (!guarded) return say(`${PLACE_WORDS[state.place].raiders} will come. Build a watchtower or train a guard.`)
   if (state.place === 'snow' && state.buildings.some((b) => missing(state, b) === 'out')) return { who: 'walrus', text: 'I dive for clams! Dig a canal from my rock to the barn.' }
   if (state.place === 'cave' && !countOf(state, 'burrow')) return say('Moles love it here. Build a burrow for them.')

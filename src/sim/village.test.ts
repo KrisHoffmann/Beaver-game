@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { BALANCE } from './balance'
 import { advance } from './advance'
 import { newBase, type BaseState } from './base'
 import { clearTile, fits, limitOf, moveBuilding, placeBuilding, placeDecor, upgradeBuilding } from './build'
@@ -8,7 +9,7 @@ import { LANDS } from './lands'
 import { tileIndex } from './map'
 import { play, t, village } from './testkit'
 import { findPath } from './walk'
-import { workSpeed } from './village'
+import { oreSeconds, workSpeed } from './village'
 
 const rich = { log: 60, stone: 60, plank: 60 }
 const withJob = (state: BaseState, job: BaseState['beavers'][0]['job']): BaseState => ({
@@ -50,6 +51,17 @@ describe('placing buildings', () => {
     expect(path.decor[tileIndex(t(20, 13))]).toBe('path')
     expect(path.stock.stone).toBe(0)
     expect(clearTile(path, t(20, 13)).decor[tileIndex(t(20, 13))]).toBeNull()
+  })
+})
+
+describe('hard ore', () => {
+  it('takes longer, and longer still without experience', () => {
+    const [novice, master] = [0, BALANCE.skill.ranks.at(-1)!]
+    const ores = ['stone', 'iron', 'gold', 'crystal'] as const
+    const slower = (practice: number) => ores.map((o) => oreSeconds(o, practice))
+    for (const times of [slower(novice), slower(master)]) expect([...times].sort((a, b) => a - b)).toEqual(times)
+    expect(oreSeconds('crystal', novice)).toBeGreaterThan(2 * oreSeconds('crystal', master))
+    expect(oreSeconds('stone', novice)).toBe(oreSeconds('stone', master))
   })
 })
 

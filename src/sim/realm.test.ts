@@ -47,10 +47,12 @@ describe('outposts', () => {
   it('can be supplied from home', () => {
     let r = digTunnel(realm('cave'), 'cave')
     r.places.cave!.beavers = []
-    r = put(r, setFlow(setFlow(r.places.cave!, 'plank'), 'plank'))
+    r = put(r, setFlow(r.places.cave!, 'plank'))
     expect(r.places.cave!.flow.plank).toBe('out')
     expect(run(r, 60).places.cave!.stock.plank).toBeGreaterThan(20)
-    expect(setFlow(r.places.cave!, 'plank').flow.plank).toBeUndefined()
+    const home = setFlow(r.places.cave!, 'plank')
+    expect(home.flow.plank).toBe('home')
+    expect(setFlow(home, 'plank').flow.plank).toBeUndefined()
   })
   it('can get a walled road to the snow, which is stronger and dearer', () => {
     const r = buildRoad(realm('cave', 'snow'))

@@ -128,11 +128,21 @@ Recipes that mix biomes give a reason to go back.
 
 ## Dam levels and pace (extended 2026-12-25)
 
-First real play: a new player reached dam level 3, then the maximum, within 28 minutes, with a level 1 barn and no night survived. So there are now six levels. From level 3 on they need bigger barns, and nights survived (`damCosts`, `damNights` in `balance.ts`). `node scripts/watch-play.mjs` logs how the online villages grow, to tune this with real play.
+First real play: a new player reached dam level 3, then the maximum, within 28 minutes, with a level 1 barn and no night survived. The dam now has nine levels.
+
+- **No waiting times** (Kris' decision): you can always keep playing. Higher levels simply take more farming.
+- Measured in a real village: one connected tree farm at level 1 gives about 20 planks a minute; six farms gave 120. Planks never slow a good village down, so storage (barns), stone and ore set the pace.
+- Ore gets harder: stone, iron, gold, crystal take longer in that order, and iron, gold and crystal ask for miner rank 1, 2 and 3 (`mineSeconds`, `oreRank`). Six mole miners cut about 97 stone or 25 crystal a minute without experience, 115 and 38 with rank 3.
+- From level 3 on the dam also asks for nights survived (`damNights`).
+- `node scripts/watch-play.mjs` logs how the online villages grow, to tune this with real play.
+
+Raiders come from one side in the first night, two from night 2, three from night 5 (`src/sim/fronts.ts`). The sides are fixed per night, so the night screen and the small map show the tracks beforehand and a lost night can be prepared for.
+
+Dishes give hearts that help for good; there is no effect that runs out. Idea, not built: once all hearts are full, a dish gives a feast with a temporary bonus.
 
 ## Learning the game (built 2026-12-25)
 
-Five short introduction cards, then nine first steps in the advice at the top (sawmill, nursery, two canals, lodge, watchtower, walls, first night, dam). Menu > Restart the tutorial shows the cards again and then a list with what the village already has ticked off (`src/ui/lessons.ts`). The button that is needed lights up and signs hang above the buildings (`src/ui/hint.ts`, `guide.ts`). "How to play" is always in the menu. Dragging from building to building always makes a canal: it finds its own way when the drawn line is blocked. On a laptop: drag or right mouse button, wheel, arrow keys or WASD.
+Five short introduction cards, then nine first steps in the advice at the top (sawmill, nursery, two canals, lodge, watchtower, walls, first night, dam). Menu > Restart the tutorial shows the cards again and then a list with what the village already has ticked off (`src/ui/lessons.ts`). Outposts have their own list, which opens when one is founded. The button that is needed lights up and signs hang above the buildings (`src/ui/hint.ts`, `guide.ts`). "How to play" is always in the menu. Dragging from building to building always makes a canal: it finds its own way when the drawn line is blocked. On a laptop: drag or right mouse button, wheel, arrow keys or WASD.
 
 ## Colonies (built 2026-12-25, first version)
 

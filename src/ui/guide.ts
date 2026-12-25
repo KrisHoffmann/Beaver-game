@@ -43,5 +43,5 @@ export function help(): string {
     `<div class="row">${button('close', 'Back to the village')}</div>`
 }
 
-export const menu = (): string =>
-  title('Menu') + `<div class="row">${button('open:help', 'How to play')}</div><div class="row">${button('open:intro:0', 'Restart the tutorial')}</div><div class="row">${button('open:restart', 'Start a new game', true, 'plain')}</div>`
+export const menu = (valley: boolean): string =>
+  title('Menu') + `<div class="row">${button('open:help', 'How to play')}</div><div class="row">${valley ? button('open:intro:0', 'Restart the tutorial') : button('open:lessons', 'Tutorial for this outpost')}</div><div class="row">${button('open:restart', 'Start a new game', true, 'plain')}</div>`
