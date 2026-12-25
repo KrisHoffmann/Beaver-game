@@ -4,7 +4,9 @@ import { isActive, otterHere } from '../sim/base'
 import type { Good } from '../sim/goods'
 import { RECIPES, missing } from '../sim/status'
 import type { Spot } from '../world/view'
+import { starved } from '../sim/factory'
 import { develop, pic } from './pics'
+import { GOOD_NAMES } from './words'
 
 interface Tag {
   element: HTMLElement
@@ -30,7 +32,12 @@ export class Labels {
       else if (!isActive(state, b)) wanted.set(`${b.id}`, { at, html: '<b class="warn">Too dry</b>' })
       else {
         const lack = missing(state, b)
-        if (lack) wanted.set(`${b.id}`, { at, html: `<b>${lack === 'in' ? 'Needs logs' : 'No canal out'}</b>` })
+        if (lack) wanted.set(`${b.id}`, { at, html: `<b>${lack === 'in' ? `Needs ${RECIPES[b.kind].takes.map((g) => GOOD_NAMES[g].toLowerCase()).join(' and ')}` : 'No canal out'}</b>` })
+        else if (b.kind === 'dock' && !b.ships) wanted.set(`${b.id}`, { at, html: '<b>Choose goods</b>' })
+        else {
+          const good = starved(b)
+          if (good) wanted.set(`${b.id}`, { at, html: `<b>Waits for ${GOOD_NAMES[good].toLowerCase()}</b>` })
+        }
       }
     }
     for (const f of state.raid?.foxes ?? []) {

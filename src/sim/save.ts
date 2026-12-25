@@ -120,6 +120,11 @@ function read(saved: Record<string, unknown>, now: number, place: PlaceId, commo
     // A raid is not saved: closing the game sends the foxes home.
     nights: whole(saved.nights, 0, 9999, 0),
     raid: null,
+    prowl: number(saved.prowl, 0, BALANCE.day.seconds, BALANCE.day.seconds),
+    rubble: list(saved.rubble).flatMap((r) => {
+      const kind = isRecord(r) && DECOR_KINDS.find((k) => k === r.kind)
+      return kind && isRecord(r) ? [{ at: whole(r.at, 0, COLS * ROWS - 1, 0), kind }] : []
+    }).slice(0, 200),
     report: null,
     nextId: whole(saved.nextId, 1, 1e9, 1),
     seed: number(saved.seed, -(2 ** 31), 2 ** 32, 1),
@@ -145,7 +150,10 @@ function building(value: unknown): Building | null {
   return {
     ...makeBuilding(whole(value.id, 1, 1e9, 1), kind, at, level),
     site: level < costs.length || site?.repair ? site : null,
-    input: whole(value.input, 0, BALANCE.sawInputBuffer, 0),
+    facing: isDir(value.facing) ? value.facing : 0,
+    // Older saves only knew logs, in a sawmill.
+    holds: isRecord(value.holds) ? Object.fromEntries(RAW_GOODS.map((g) => [g, whole((value.holds as Record<string, unknown>)[g], 0, 50, 0)] as const).filter(([, n]) => n > 0)) : kind === 'sawmill' ? { log: whole(value.input, 0, BALANCE.inputBuffer, 0) } : {},
+    ships: kind === 'dock' && isRaw(value.ships) ? value.ships : null,
     output: whole(value.output, 0, BALANCE.outputBuffer, 0),
     passing: list(value.passing).filter(isRaw).slice(0, BALANCE.passBuffer),
     work: number(value.work, 0, 60, 0),
@@ -168,6 +176,7 @@ function beaver(value: unknown): Beaver | null {
     species: SPECIES.find((k) => k === value.species) ?? 'beaver',
     practice: Object.fromEntries(TRADES.flatMap((t) => { const n = whole(isRecord(value.practice) ? value.practice[t] : 0, 0, 1e9, 0); return n ? [[t, n]] : [] })),
     ...company(value),
+    food: number(value.food, 0, 1, 1),
     grown: value.grown !== false,
     job: JOBS.find((j) => j === value.job) ?? 'helper',
     carry: good && count > 0 ? { good, count } : null,
@@ -193,6 +202,7 @@ function kitchen(value: unknown): Kitchen {
     cooking,
     secondsLeft: cooking ? number(from.secondsLeft, 0, BALANCE.recipes[cooking].seconds, 0) : 0,
     ready: dish(from.ready),
+    again: dish(from.again),
   }
 }
 

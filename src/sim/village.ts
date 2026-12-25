@@ -1,3 +1,4 @@
+import { energy } from './hunger'
 import { BALANCE } from './balance'
 import { canPay, pay, type BaseState } from './base'
 import { JOBS, type Beaver, type Job } from './beaver'
@@ -44,7 +45,7 @@ export function workSpeed(state: BaseState, beaver: Beaver, trade: Trade): numbe
   const tier = 1 + BALANCE.speedPerTier * (beaver.tier - 1)
   const village = 1 + BALANCE.villageSpeedPerHeart * heartPower(state, 'village') + bonus(state, 'work')
   const own = (beaver.job === trade ? BALANCE.tradeBonus : 1) * (TALENTS[beaver.species][trade] ?? 1)
-  return tier * village * own * (1 + rankBoost(rankOf(beaver.practice[trade] ?? 0)) + state.shared.guilds[trade] * BALANCE.guild.perLevel)
+  return energy(beaver) * tier * village * own * (1 + rankBoost(rankOf(beaver.practice[trade] ?? 0)) + state.shared.guilds[trade] * BALANCE.guild.perLevel)
 }
 
 /** Seconds of work to cut one load of ore, for a miner with this much practice. */

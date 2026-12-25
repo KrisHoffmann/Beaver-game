@@ -1,0 +1,42 @@
+/* The full list of goods */
+#ui .stock { pointer-events: auto; padding: 0; text-align: left; justify-self: start; }
+.pill.all { gap: 6px; padding: 0 8px; background: var(--go-dark); } .pill .sign { width: 14px; height: 14px; }
+.ledger { pointer-events: auto; width: min(330px, 100%); max-height: calc(100dvh - 230px); padding: 8px 11px 10px; overflow-y: auto; touch-action: pan-y; background: var(--paper); border: 2px solid var(--ink); border-radius: 3px; box-shadow: inset 0 2px 0 #fff6dc, 0 4px 0 rgb(20 14 8 / .45); }
+.ledger[hidden] { display: none; }
+.ledger h4 { margin: 8px 0 1px; font-size: 13.5px; color: var(--soft); } .ledger ul { list-style: none; padding: 0; }
+.ledger li { display: grid; grid-template-columns: 26px 1fr auto 92px; align-items: center; gap: 0 7px; padding: 1px 0; font-size: 15.5px; } .ledger li img { width: 26px; height: 26px; grid-row: span 2; }
+.ledger li > b, .ledger em { text-align: right; font-variant-numeric: tabular-nums; } .ledger em { font-style: normal; font-size: 14.5px; display: flex; justify-content: flex-end; gap: 7px; }
+.ledger em i { color: var(--soft); font-style: normal; font-weight: 400; } .ledger .in { color: #3d6a1a; } .ledger .out { color: #a8321c; }
+.ledger u { grid-column: 2 / -1; height: 4px; background: #cbb88f; text-decoration: none; } .ledger s { display: block; height: 100%; background: var(--go); } .ledger .full s { background: #c2632b; } .ledger .full > b { color: #a8321c; }
+.ledger .none { opacity: .5; }
+.sum { display: flex; justify-content: space-between; font-size: 14px; color: var(--soft); } .sum b { color: var(--ink); } .ledger ul + .sum { margin-top: 9px; }
+
+/* Machines and food */
+.line { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; margin-top: 10px; } .line small { color: var(--soft); font-size: 14px; }
+.food { width: 84px; height: 8px; margin-top: 3px; border: 1px solid var(--ink); background: #cbb88f; } .food i { display: block; height: 100%; background: var(--go); } .food.low { border-color: #a8321c; background: #edc1b0; }
+.night.walls { background: #6a6863; box-shadow: inset 0 2px 0 #aaa69d, 0 3px 0 rgb(20 14 8 / .45); }
+.btn.wide { grid-column: 1 / -1; min-height: 44px; }
+
+/* A key for every button, for those who have a keyboard */
+kbd { display: none; }
+@media (hover: hover) and (pointer: fine) {
+  kbd { display: inline-block; min-width: 17px; padding: 0 4px; border-radius: 2px; background: rgb(0 0 0 / .32); color: #f6ebcf; font: 600 12px/16px 'Zilla Slab', Georgia, serif; text-align: center; }
+  .tool { position: relative; } .tool kbd { position: absolute; top: 4px; right: 4px; }
+  .tool:hover, .btn:hover:not([aria-disabled='true']), .square:hover, #ui .night:hover { filter: brightness(1.12); }
+  .tile:hover:not([aria-disabled='true']), .card.tap:hover { border-color: var(--go-dark); background: #fffaf0; }
+}
+
+/* Laptops and desktops: a sheet at the side keeps the village in view */
+@media (min-width: 900px) and (min-height: 561px) {
+  header { right: 250px; grid-template-columns: auto minmax(0, 1fr); align-items: start; column-gap: 14px; }
+  .stock { grid-column: 1 / -1; } .ledger { width: 330px; } .ledger[hidden] + .say { grid-column: 1 / -1; }
+  .many .pill, .pill { height: 34px; padding: 0 8px 0 3px; } .many .pill img, .pill img { width: 27px; height: 27px; } .many .pill b, .pill b { font-size: 17px; }
+  .say p { max-width: 420px; font-size: 17px; }
+  .map { width: 210px; } .night { width: 210px; } .side { justify-items: end; }
+  nav { max-width: 620px; gap: 6px; padding: 7px; } .tool { height: 78px; font-size: 16px; } .tool img { width: 48px; height: 48px; }
+  .placing { max-width: 560px; }
+  .sheet { inset: 10px 10px 10px auto; width: 560px; max-width: none; max-height: none; margin: 0; padding: 20px 22px; transform: translateX(calc(100% + 30px)); }
+  .scrim { background: rgb(22 18 10 / .18); }
+  .tiles { grid-template-columns: repeat(4, minmax(0, 1fr)); } .tiles.two { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .sheet.hello { inset: auto 10px 10px auto; }
+}

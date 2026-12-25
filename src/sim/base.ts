@@ -24,13 +24,17 @@ export interface Canal {
 
 export interface Building extends Tile {
   id: number
+  /** Quarter turns. Only for the looks: canals connect on every side. */
+  facing: Dir
   kind: BuildingKind
   /** 0 while it is being built for the first time. */
   level: number
   /** Building work in progress: trips with material done, out of the total. */
   site: { done: number; trips: number; /** Fixing damage instead of adding a level. */ repair?: boolean; /** Broken: nothing happens until the player pays. */ owed?: boolean } | null
-  /** Logs waiting to be sawn. */
-  input: number
+  /** Goods waiting to be used. */
+  holds: Partial<Record<RawGood, number>>
+  /** What a dock puts on the canal. */
+  ships: RawGood | null
   /** Finished items waiting for room on a canal. */
   output: number
   /** Goods this machine does not need, floating through to its outgoing canal. */
@@ -58,6 +62,8 @@ export interface Kitchen {
   secondsLeft: number
   /** Finished dish on the windowsill, waiting to be picked up. */
   ready: Dish | null
+  /** Goes straight to the barn, and is cooked again as long as there are goods. */
+  again: Dish | null
 }
 
 /** How an outpost is connected to the valley. */
@@ -93,6 +99,10 @@ export interface BaseState {
   /** Both indexed by `tileIndex`. */
   canals: (Canal | null)[]
   decor: (DecorKind | null)[]
+  /** Walls that raiders broke and that can be put back. */
+  rubble: { at: number; kind: DecorKind }[]
+  /** For a big valley: seconds until thieves come by daylight. */
+  prowl: number
   leaks: Leak[]
   nextLeakIn: number
   /** Nights won so far. Every night is harder than the last. */
@@ -108,7 +118,7 @@ export interface BaseState {
 }
 
 export const makeBuilding = (id: number, kind: BuildingKind, tile: Tile, level: number): Building => ({
-  id, kind, x: tile.x, y: tile.y, level, site: null, input: 0, output: 0, passing: [], work: 0, nextExit: 0,
+  id, kind, x: tile.x, y: tile.y, level, facing: 0, site: null, holds: {}, ships: null, output: 0, passing: [], work: 0, nextExit: 0,
 })
 
 export function newBase(now: number, seed = 1): BaseState {
@@ -119,13 +129,15 @@ export function newBase(now: number, seed = 1): BaseState {
     link: null,
     flow: {},
     threat: null,
+    rubble: [],
+    prowl: BALANCE.day.seconds,
     hold: BALANCE.outpost.hold,
     away: [],
     damLevel: 1,
     stock: { ...emptyStock(), ...BALANCE.startStock },
     hearts: { village: 0, otter: 0, walrus: 0 },
     otterMet: false,
-    kitchen: { cooking: null, secondsLeft: 0, ready: null },
+    kitchen: { cooking: null, secondsLeft: 0, ready: null, again: null },
     buildings: [
       makeBuilding(1, 'lodge', { x: 17, y: 11 }, 1),
       makeBuilding(2, 'barn', { x: 21, y: 14 }, 1),
@@ -173,7 +185,7 @@ export function machineOn(state: BaseState, tile: Tile): Building | null {
   return building && building.level > 0 && !NO_CANAL.includes(building.kind) ? building : null
 }
 export const isSource = (building: Building | null): boolean =>
-  building !== null && (building.kind === 'nursery' || building.kind === 'berries' || building.kind === 'holt' || building.kind === 'walrus')
+  building !== null && (building.kind === 'nursery' || building.kind === 'berries' || building.kind === 'holt' || building.kind === 'walrus' || building.kind === 'dock')
 
 /** A higher dam waters more land; open leaks take some of it back. */
 export function hasWater(state: BaseState, { x, y }: Tile): boolean {

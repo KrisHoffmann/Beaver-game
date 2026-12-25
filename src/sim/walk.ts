@@ -1,5 +1,5 @@
 import type { BaseState } from './base'
-import { BARRIERS, BUILDINGS } from './catalog'
+import { BARRIERS, BUILDINGS, SOLID } from './catalog'
 import { LANDS } from './lands'
 import { COLS, DAM_ROW, ROWS, tileAt, tileIndex, type Tile } from './map'
 
@@ -13,7 +13,7 @@ function obstacles(state: BaseState, fox: boolean): Uint8Array {
   state.rock.forEach((r, i) => r && (blocked[i] = 1))
   for (const t of state.trees) if (t.regrow === 0 && t.kind === 'tree') blocked[tileIndex(t)] = 1
   state.decor.forEach((d, i) => {
-    if (d === 'lantern' || (!fox && (d === 'fence' || d === 'wall' || d === 'ironwall'))) blocked[i] = 1
+    if (d === 'lantern' || (!fox && d && SOLID.includes(d))) blocked[i] = 1
   })
   for (const b of state.buildings) {
     const { size } = BUILDINGS[b.kind]

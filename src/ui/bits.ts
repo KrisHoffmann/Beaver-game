@@ -1,6 +1,7 @@
 import { BALANCE } from '../sim/balance'
 import type { BaseState } from '../sim/base'
 import { FAVOURITE, GOODS, type Amounts, type Friend } from '../sim/goods'
+import { heartCost } from '../sim/kitchen'
 import { pic } from './pics'
 import { GOOD_NAMES } from './words'
 
@@ -32,5 +33,6 @@ const hearts = (count: number) =>
 export function gift(valley: BaseState, friend: Friend): string {
   const dish = FAVOURITE[friend]
   if (valley.hearts[friend] >= BALANCE.maxHearts) return `${hearts(BALANCE.maxHearts)}<p class="wish">Feast! Full hearts give extra help, until you beat the next chief in the valley.</p>`
-  return `<div class="gift">${hearts(valley.hearts[friend])}${button(`feed:${friend}`, `Share ${GOOD_NAMES[dish].toLowerCase()} ${pic(dish)}`, valley.stock[dish] > 0)}</div>`
+  const needs = heartCost(valley, friend)[dish] ?? 1
+  return `<div class="gift">${hearts(valley.hearts[friend])}${button(`feed:${friend}`, `Share ${needs} ${pic(dish)}`, valley.stock[dish] >= needs)}<p class="sub">${GOOD_NAMES[dish]}: you have ${valley.stock[dish]}, the next heart asks for ${needs}. Every heart takes more, and five make a feast.</p></div>`
 }

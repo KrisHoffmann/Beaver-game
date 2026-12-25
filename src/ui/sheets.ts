@@ -9,6 +9,8 @@ import { lastStand } from '../sim/refuge'
 import { chiefComes, isEarly, packSize, rewardFor } from '../sim/raid'
 import { here, type Outpost, type Realm } from '../sim/realm'
 import { RECIPES, missing } from '../sim/status'
+import { rubbleCost } from '../sim/walls'
+import { cargo, recipe, waiting, wall } from './machines'
 import { button, card, gift, head, list, price, title } from './bits'
 import { help, intro, menu } from './guide'
 import { lessons } from './lessons'
@@ -19,7 +21,7 @@ import { refuge } from './refuge'
 import { fallen, link, world } from './places'
 import { BUILDING_WORDS, DECOR_WORDS, GOOD_NAMES, LODGE_NEXT, PLACE_WORDS } from './words'
 
-export type Sheet = 'build' | 'dam' | 'village' | 'otter' | 'menu' | 'hello' | 'welcome' | 'night' | 'dawn' | 'walrus' | 'charms' | 'world' | 'fallen' | 'help' | 'lessons' | 'restart' | `intro:${number}` | 'colony' | 'login' | 'account' | 'parcels' | 'leave' | 'forget' | `send:${string}` | `refuge:${string}` | `link:${string}` | `guild:${string}` | `building:${number}` | `beaver:${number}`
+export type Sheet = 'build' | 'dam' | 'village' | 'otter' | 'menu' | 'hello' | 'welcome' | 'night' | 'dawn' | 'walrus' | 'charms' | 'world' | 'fallen' | 'help' | 'lessons' | 'restart' | `intro:${number}` | 'colony' | 'login' | 'account' | 'parcels' | 'leave' | 'forget' | `send:${string}` | `refuge:${string}` | `link:${string}` | `guild:${string}` | `building:${number}` | `wall:${number}` | `beaver:${number}`
 
 export function sheetHtml(sheet: Sheet, realm: Realm, message: string, social: Social): string {
   const state = here(realm)
@@ -45,6 +47,7 @@ export function sheetHtml(sheet: Sheet, realm: Realm, message: string, social: S
     case 'forget': return forget(social)
     case 'otter': return head('otter', 'Olive', 'Fisher of the lake. Every heart makes the canals flow faster, until you beat the next chief in the valley.') + gift(state, 'otter')
     case 'walrus': return head('walrus', 'Wally', 'Clam diver, and he knows all about wolves. Every heart makes guards and watchtowers stronger everywhere, until you beat the next chief in the valley. The kitchen in the valley makes his clam stew.') + gift(realm.places.valley, 'walrus')
+    case 'wall': return wall(state, Number(id))
     case 'building': {
       const found = state.buildings.find((b) => b.id === Number(id))
       return found ? building(realm, state, found) : ''
@@ -96,13 +99,13 @@ function building(realm: Realm, state: BaseState, b: Building): string {
     : cost
       ? `<div class="card">${pic(`${b.kind}${b.level + 1}`, 'big')}<div><h3>Level ${b.level + 1}</h3><p>${next(b)}</p><div class="chips">${price(state, cost)}</div></div>${button(`upgrade:${b.id}`, 'Upgrade', canPay(state, cost))}</div>`
       : ''
-  return head(`${b.kind}${level}`, name, about) + stars + (trouble ? `<p class="wish">${trouble}</p>` : '') +
+  return head(`${b.kind}${level}`, name, about) + stars + (trouble ? `<p class="wish">${trouble}</p>` : '') + recipe(b) + cargo(state, b) +
     (HOMES[b.kind] ? state.beavers.filter((o) => o.home === b.id).map(member).join('') : '') +
     (b.kind === 'barn' ? shelf(state) : '') + (b.kind === 'kitchen' && b.level > 0 ? recipes(realm, state) : '') +
     (b.kind === 'holt' && otterHere(state) ? `<div class="row">${button('open:otter', 'Visit Olive')}</div>` : '') +
     (b.kind === 'walrus' ? `<div class="row">${button('open:walrus', 'Visit Wally')}</div>` : '') +
     (b.kind === 'guild' && b.level > 0 ? `<div class="row">${button('open:village', 'See all guilds')}</div>` : '') +
-    upgrade + `<div class="row">${button(`move:${b.id}`, `${sign('move')} Move`, true, 'plain')}</div>`
+    upgrade + `<div class="row">${button(`move:${b.id}`, `${sign('move')} Move`, true, 'plain')}${button(`turn:${b.id}`, `${sign('turn')} Turn`, true, 'plain')}</div>`
 }
 
 function next(b: Building): string {
@@ -113,26 +116,28 @@ function next(b: Building): string {
   return `Works ${Math.round(BALANCE.machineSpeedPerLevel * b.level * 100)}% faster than at first.`
 }
 
+const needed = (b: Building): string => RECIPES[b.kind].takes.map((g) => GOOD_NAMES[g].toLowerCase()).join(' and ')
+
 export function problem(state: BaseState, b: Building): string {
   if (b.kind === 'holt' && !otterHere(state)) return 'Nobody lives here yet. Somebody might, if the lake were deeper.'
   if (!RECIPES[b.kind].makes.length || b.site?.repair) return ''
   if (!isActive(state, b)) return 'Too dry here. Move it closer to the dam, or raise the dam.'
   const lack = missing(state, b)
-  if (lack === 'in') return 'Dig a canal that brings logs here.'
-  return lack === 'out' ? 'Dig a canal from here to the barn.' : ''
+  if (lack === 'in') return `Dig a canal that brings ${needed(b)} here.`
+  return lack === 'out' ? `Dig a canal from here to ${b.kind === 'dock' ? 'the machine that needs it' : 'the barn or the next machine'}.` : waiting(b)
 }
 
 const shelf = (state: BaseState): string =>
   `<p class="sub">Room for ${storageCap(state)} of everything.</p><div class="shelf">${GOODS.map((g) => `<div>${pic(g)}<b>${state.stock[g]}</b><span>${GOOD_NAMES[g]}</span></div>`).join('')}</div>`
 
 function recipes(realm: Realm, state: BaseState): string {
-  const { cooking, ready } = state.kitchen
+  const { cooking, ready, again } = state.kitchen
   return DISHES.filter((d) => d !== 'stew' || realm.places.snow || state.stock.stew).map((dish: Dish) => {
     const { needs, seconds } = BALANCE.recipes[dish]
     const action = ready === dish ? button('collect', 'Pick up')
       : cooking === dish ? '<div class="bar" role="progressbar" aria-label="Cooking"><i data-cooking></i></div>'
       : button(`cook:${dish}`, `Cook <small>${seconds}s</small>`, !cooking && !ready && canPay(state, needs))
-    return `<div class="card">${pic(dish, 'big')}<div><h3>${GOOD_NAMES[dish]}</h3><p>${dish === FAVOURITE.otter ? 'Olive loves it' : dish === FAVOURITE.walrus ? 'Wally loves it' : 'The village loves it'}</p><div class="chips">${price(state, needs)}</div></div>${action}</div>`
+    return `<div class="card">${pic(dish, 'big')}<div><h3>${GOOD_NAMES[dish]}</h3><p>${dish === FAVOURITE.otter ? 'Olive loves it' : dish === FAVOURITE.walrus ? 'Wally loves it' : 'The village loves it'}</p><div class="chips">${price(state, needs)}</div></div>${action}${button(`keep:${dish}`, again === dish ? 'Stop cooking this' : 'Keep cooking this', true, 'plain wide')}</div>`
   }).join('')
 }
 
@@ -140,7 +145,7 @@ function dam(state: BaseState): string {
   const cost = damCost(state)
   const nights = damNightsLeft(state)
   const after = ['Water reaches further, more buildings, and a deeper lake may attract somebody…', 'The whole valley turns green, with room for eight families.',
-    'Bigger barns, more towers and faster canals.', 'Banners on the dam, and room for ten families.', 'A golden dam with crystal lights.', 'A band of gold along the whole dam.', 'Crystals on the crest.', 'The golden beaver! The pride of the whole valley.'][state.damLevel - 1]
+    'Workshops and loading docks: the first long production line. Bigger barns and more towers.', 'Banners on the dam, and a smithy for tools. But thieves will come by daylight too, so keep somebody on watch.', 'A golden dam with crystal lights, and a wheelwright.', 'A band of gold along the whole dam.', 'Crystals on the crest.', 'The golden beaver! The pride of the whole valley.'][state.damLevel - 1]
   const levels = BALANCE.waterWidth.map((_, i) => `<i class="${i < state.damLevel ? 'on' : ''}"></i>`).join('')
   return head('dam', `Dam level ${state.damLevel}`, after ?? 'As high as it goes. The whole valley has water!') + `<div class="gauge" aria-hidden="true">${levels}</div>` +
     (cost && nights ? `<p class="wish">First survive ${nights} more ${nights === 1 ? 'night' : 'nights'}. A bigger village must be able to defend itself.</p>` : '') +
@@ -165,6 +170,7 @@ function night(state: BaseState): string {
     (chiefComes(state.nights) ? card(words.chief, `${pack.thief} ${raiders}, led by their chief`, 'The chief is strong. Beat it, and you may choose a village charm.') : card(words.raider, `${pack.thief} ${raiders}`, 'They steal from your barn.')) +
     (pack.boar ? card('raider-boar', `${pack.boar} ${pack.boar === 1 ? 'boar' : 'boars'}`, 'Strong but slow. They break sawmills, farms and kitchens.') : '') +
     (pack.badger ? card('raider-badger', `${pack.badger} ${pack.badger === 1 ? 'badger' : 'badgers'}`, 'They get through walls quickly and break watchtowers.') : '') +
+    (pack.ram ? card('raider-ram', `${pack.ram} ${pack.ram === 1 ? 'ram' : 'rams'}`, 'They knock down walls so the rest can walk in. Iron and crystal walls hold them longer.') : '') +
     tracks(state) +
     card('beaver-guard-1-1', `${guards} ${guards === 1 ? 'guard' : 'guards'}, ${towers} ${towers === 1 ? 'watchtower' : 'watchtowers'}`, guards + towers ? 'Walls buy them time. Canals slow raiders down.' : 'Nobody keeps watch yet! Give a beaver the guard job or build a watchtower.') +
     `<div class="row"><span>${isEarly(state) ? `Reward, +${BALANCE.outpost.earlyBonus * 100}% for calling them early` : 'Reward'}</span>${list(rewardFor(state), 'ok')}</div>
@@ -187,7 +193,7 @@ function dawn(state: BaseState): string {
   return head(report.won ? 'beaver-guard-3-1' : words.raider, report.won ? 'You held the night!' : `The ${words.raiders.toLowerCase()} got away`, `${report.chased} of ${report.total} raiders chased off.`) +
     (report.won ? `<div class="row good"><span>Reward</span>${list(report.reward)}</div>` : '') +
     (lost ? `<div class="row"><span>Stolen</span>${lost}</div>` : '<p class="wish">Not a single thing was stolen.</p>') +
-    (report.damaged ? `<p class="wish">${report.damaged === 1 ? 'One building is' : `${report.damaged} buildings are`} broken${broken(state).length ? ' and must be repaired.' : '. Your animals are repairing.'}</p>` : '') + repairs(state) +
+    (report.damaged ? `<p class="wish">${report.damaged === 1 ? 'One building is' : `${report.damaged} buildings are`} broken${broken(state).length ? ' and must be repaired.' : '. Your animals are repairing.'}</p>` : '') + repairs(state) + (state.rubble.length ? `<div class="row"><span>${state.rubble.length} pieces of wall broke</span>${price(state, rubbleCost(state))}${button('rebuild', 'Rebuild walls')}</div>` : '') +
     (report.won && state.place === 'valley' && chiefComes(state.nights - 1) ? '<p class="wish">The feast is over and all hearts are empty again. Time to cook!</p>' : '') +
     (!report.won && state.place !== 'valley' ? `<p class="wish"><b>This outpost falls after ${state.hold} more lost ${state.hold === 1 ? 'night' : 'nights'} in a row.</b></p>` : '') +
     (report.won ? '' : '<p class="wish">The same night comes again when you are ready. Try a watchtower or a wall where they came in.</p>') +

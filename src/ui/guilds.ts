@@ -2,6 +2,7 @@ import { BALANCE } from '../sim/balance'
 import { canPay, otterHere, type BaseState } from '../sim/base'
 import { JOBS, type Beaver } from '../sim/beaver'
 import { CHARMS, type CharmId } from '../sim/charms'
+import { isHungry } from '../sim/hunger'
 import type { Realm } from '../sim/realm'
 import { TALENTS, TRADES, guildCost, guildMost, hallLevel, rankBoost, rankOf, type Trade } from '../sim/village'
 import { button, esc, gauge, gift, head, price, title } from './bits'
@@ -20,8 +21,10 @@ export function best(b: Beaver): string {
   const rank = rankOf(practiceOf(b, trade))
   return `${SPECIES_WORDS[b.species].name}. ${rank ? `${RANKS[rank]} ${JOB_WORDS[trade].name.toLowerCase()}` : 'No special skills yet'}`
 }
+const foodBar = (b: Beaver): string =>
+  b.grown && b.food < 1 ? `<div class="food ${isHungry(b) ? 'low' : ''}" role="img" aria-label="${Math.round(b.food * 100)}% fed"><i style="width:${Math.round(b.food * 100)}%"></i></div>` : ''
 export const member = (b: Beaver): string =>
-  b.guest ? `<div class="card">${pic(beaverPic(b), 'big')}<div><h3>${b.name}</h3><p>On loan from ${esc(b.guest.from)}, ${b.guest.nights} more ${b.guest.nights === 1 ? 'night' : 'nights'}</p></div></div>` : `<button class="card tap" data-act="open:beaver:${b.id}">${pic(beaverPic(b), 'big')}<div><h3>${b.name}</h3><p>${role(b)}</p></div>${b.grown ? '<span class="more">Job</span>' : ''}</button>`
+  b.guest ? `<div class="card">${pic(beaverPic(b), 'big')}<div><h3>${b.name}</h3><p>On loan from ${esc(b.guest.from)}, ${b.guest.nights} more ${b.guest.nights === 1 ? 'night' : 'nights'}</p></div></div>` : `<button class="card tap" data-act="open:beaver:${b.id}">${pic(beaverPic(b), 'big')}<div><h3>${b.name}</h3><p>${role(b)}${isHungry(b) ? ', hungry' : ''}</p>${foodBar(b)}</div>${b.grown ? '<span class="more">Job</span>' : ''}</button>`
 
 /** Progress towards the next rank in a trade. */
 function progress(b: Beaver, trade: Trade): string {
@@ -40,7 +43,7 @@ export function animal(b: Beaver): string {
   const skills = TRADES.filter((t) => practiceOf(b, t) > 0 || t === b.job)
   const jobs = JOBS.map((job) =>
     `<button class="tile" data-act="job:${b.id}:${job}" aria-pressed="${b.job === job}">${job !== 'helper' && TALENTS[b.species][job] ? `<i>+${Math.round((TALENTS[b.species][job]! - 1) * 100)}%</i>` : ''}${pic(beaverPic({ ...b, job }))}<b>${JOB_WORDS[job].name}</b><small>${JOB_WORDS[job].about}</small></button>`)
-  return head(beaverPic(b), b.name, `${words.name}. ${words.talent}`) + (skills.length ? skills.map((t) => progress(b, t)).join('') : '<p class="wish">Practice makes a specialist: at 100, 500, 2000 and 5000 goods they get faster for good.</p>') +
+  return head(beaverPic(b), b.name, `${words.name}. ${words.talent}`) + (b.food < 1 ? `<div class="skill"><b>Food</b><span>${isHungry(b) ? 'Hungry, so slower' : 'Eats from the barn'}</span>${foodBar(b)}<small>${Math.round(b.food * 100)}%</small></div>` : '') + (skills.length ? skills.map((t) => progress(b, t)).join('') : '<p class="wish">Practice makes a specialist: at 100, 500, 2000 and 5000 goods they get faster for good.</p>') +
     `<div class="tiles two">${jobs.join('')}</div>`
 }
 
@@ -58,7 +61,7 @@ export function village(realm: Realm, state: BaseState): string {
   const friends = state.place === 'valley' && otterHere(state)
     ? `<button class="card tap" data-act="open:otter">${pic('otter', 'big')}<div><h3>Olive</h3><p>Fisher of the lake</p></div></button>`
     : state.place === 'snow' ? `<button class="card tap" data-act="open:walrus">${pic('walrus', 'big')}<div><h3>Wally</h3><p>Clam diver</p></div></button>` : ''
-  return title(PLACE_WORDS[state.place].name, `${state.beavers.length} animals${young ? `, ${young} still young` : ''}. Every heart makes everybody work faster, until you beat the next chief in the valley.`) + gift(realm.places.valley, 'village') + charmList(state) +
+  return title(PLACE_WORDS[state.place].name, `${state.beavers.length} animals${young ? `, ${young} still young` : ''}. Every heart makes everybody work faster, until you beat the next chief in the valley.`) + gift(realm.places.valley, 'village') + hungry(state) + charmList(state) +
     `<button class="card tap" data-act="open:guild:helper">${pic('beaver-helper-1-1', 'big')}<div><h3>Helpers</h3><p>Do a bit of everything, until a guild needs them</p></div><span class="more">${helpers.length}</span></button>` + guilds.join('') + (guests.length ? `<h3 class="part">Friends on loan</h3>${guests.map(member).join('')}` : '') + friends
 }
 
@@ -76,6 +79,11 @@ export function guild(state: BaseState, id: string): string {
     : cost ? `<div class="card">${pic('guild1', 'big')}<div><h3>Level ${level + 1}</h3><p>Everybody in this guild works ${Math.round(BALANCE.guild.perLevel * 100)}% faster.</p><div class="chips">${price(state, cost)}</div></div>${button(`teach:${trade}`, 'Teach', canPay(state, cost))}</div>` : ''
   return head(`beaver-${trade}-3-1`, GUILD_WORDS[trade], JOB_WORDS[trade].about) + gauge(level, BALANCE.guild.most) + lesson +
     (best.map(member).join('') || '<p class="sub">Nobody yet. Use the plus in the village list to add a helper.</p>')
+}
+
+function hungry(state: BaseState): string {
+  const count = state.beavers.filter(isHungry).length
+  return count ? `<p class="wish">${count} ${count === 1 ? 'animal is' : 'animals are'} hungry and work slower. They eat fish, berries and clams from the barn.</p>` : ''
 }
 
 const charmList = (state: BaseState): string =>

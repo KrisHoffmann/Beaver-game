@@ -3,7 +3,7 @@ import { button, card, head, title } from './bits'
 
 /** Mouse and keyboard, or fingers? */
 export const byTouch = (): boolean => matchMedia('(pointer: coarse)').matches
-export const lookAround = (): string => (byTouch() ? 'Drag with one finger to look around, and pinch to zoom.' : 'Drag with the mouse to look around and scroll to zoom. The arrow keys work too.')
+export const lookAround = (): string => (byTouch() ? 'Drag with one finger to look around, and pinch to zoom.' : 'Drag with the mouse to look around and scroll to zoom. The arrow keys and W, A, S, D work too, and every button shows its own key.')
 
 interface Page {
   pic: string
@@ -34,8 +34,10 @@ export function help(): string {
     ['nursery1', 'Goods', 'A canal starts where you start dragging and flows to where you let go. Nursery to sawmill to barn is the first chain. Machines need green, watered land near the dam.'],
     ['beaver-lumberjack-1-1', 'Jobs', 'Helpers do a bit of everything. Under Village you put animals in a guild, where they work faster and get better with practice.'],
     ['lodge2', 'Growing', 'Upgrade a lodge and the family gets bigger. Upgrade the barn to store more.'],
+    ['workshop1', 'Production lines', 'From dam level 4 you make crates, later tools and wheels. A loading dock ships goods from the barn to a machine. A smithy and a wheelwright need two goods at once.'],
+    ['berry', 'Food', 'From dam level 3 animals eat fish, berries and clams from the barn. Hungry animals work slower, but nobody ever starves.'],
     ['dam', 'The dam', 'A higher dam waters more land and allows more buildings. Level 2 also brings a visitor and the way to the cave.'],
-    ['tower1', 'Nights', 'In the valley you choose when night falls. Watchtowers and guards chase the foxes off, walls slow them down. Every fifth night won gives a charm.'],
+    ['tower1', 'Nights', 'In the valley you choose when night falls. Watchtowers and guards chase the foxes off, walls slow them down. Click or tap a wall to make it stronger. From dam level 5 a few thieves also come by daylight, so keep somebody on watch. Every fifth night won gives a charm.'],
     ['portal-tunnel', 'Outposts', `The cave and the snow have better goods, but raiders come by themselves once an hour of play. Lose ${BALANCE.outpost.hold} nights in a row and the outpost is gone. Connect it with a tunnel to share goods.`],
     ['lodge3', 'Colony', 'Play with friends: visit them, send goods and lend each other guards.'],
   ]

@@ -144,6 +144,18 @@ Dishes give hearts, and a full row is a feast that counts for more. When a chief
 
 Second look at real play: everything in the barn was full for ten minutes, while the village waited for iron that was not being sent home. So farms give half of what they did (about 10 a minute at level 1), barns hold a third more, and the advice now says when the barn is full or which ore is missing.
 
+## Production lines, food and watch by day (built 2026-12-25)
+
+Asked for by Kris and the players: complexity should grow towards Factorio at higher dam levels.
+
+- **Lines:** dam 4 workshop (3 planks > crate), dam 5 smithy (2 iron + 2 logs > tool), dam 6 wheelwright (crate + tool > wheel). Dam levels from 5 and big upgrades ask for these. A **loading dock** ships one chosen good out of the barn. A machine that has enough of one good lets the surplus float on, so a mixed canal does not jam as long as there is a way out.
+- **Hearts** cost 1, 2, 3, 5 and 8 dishes, so a feast takes nineteen. The kitchen can keep cooking by itself.
+- **Food:** from dam 3 grown animals in the valley eat fish, berries and clams. Hungry animals work at 60%; nobody starves. Outposts do not eat yet.
+- **Walls:** fence > stone > iron > crystal, and gate > iron gate, for the difference in price, one piece or the whole line. **Rams** (from night 6) break up to four pieces. Broken walls are remembered and can be put back at once.
+- **Thieves by daylight** from dam 5, every nine minutes of play, from another side each time and without warning. Work goes on, it does not count as a night, and it never happens while nobody plays.
+- **Overview:** the bar at the top opens a list of all goods with what came in and went out over the last minute (measured, not calculated).
+- **Turning** is only for the looks: canals connect on every side.
+
 ## Learning the game (built 2026-12-25)
 
 Five short introduction cards, then nine first steps in the advice at the top (sawmill, nursery, two canals, lodge, watchtower, walls, first night, dam). Menu > Restart the tutorial shows the cards again and then a list with what the village already has ticked off (`src/ui/lessons.ts`). Outposts have their own list, which opens when one is founded. The button that is needed lights up and signs hang above the buildings (`src/ui/hint.ts`, `guide.ts`). "How to play" is always in the menu. Dragging from building to building always makes a canal: it finds its own way when the drawn line is blocked. On a laptop: drag or right mouse button, wheel, arrow keys or WASD.

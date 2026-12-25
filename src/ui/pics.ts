@@ -75,9 +75,9 @@ function subject(name: string): Group {
     return assemble(beaverParts(job, Number(tier) as 1 | 2 | 3, grown === '1', species))
   }
   if (name.startsWith('raider')) {
-    const [, who, chief] = name.split('-') as [string, PlaceId | 'boar' | 'badger', string]
+    const [, who, chief] = name.split('-') as [string, PlaceId | 'boar' | 'badger' | 'ram', string]
     group.rotation.y = 1.15
-    return assemble(who === 'boar' || who === 'badger' ? raiderParts('valley', false, who) : raiderParts(who, chief === '1'))
+    return assemble(who === 'boar' || who === 'badger' || who === 'ram' ? raiderParts('valley', false, who) : raiderParts(who, chief === '1'))
   }
   if (name.startsWith('portal')) return add(portalModel(name.endsWith('road') ? 'road' : 'tunnel', 2))
   if (name === 'walrus') return add(walrusModel(new Vox(), 0, 0, 0), 0.3)
@@ -109,6 +109,8 @@ const PIXELS = {
   sound: ['...X...', '..XX.X.', 'XXXX..X', 'XXXX..X', 'XXXX..X', '..XX.X.', '...X...'],
   mute: ['...X...', '..XX...', 'XXXXX.X', 'XXXX.X.', 'XXXXX.X', '..XX...', '...X...'],
   moon: ['..XXX..', '.XXX...', 'XXX....', 'XXX....', 'XXX...X', '.XXXXX.', '..XXX..'],
+  turn: ['..XXX.X', '.X...XX', 'X...XXX', 'X......', 'X.....X', '.X...X.', '..XXX..'],
+  list: ['X.XXXXX', '.......', 'X.XXXXX', '.......', 'X.XXXXX', '.......', 'X.XXXXX'],
   move: ['...X...', '..XXX..', '.X.X.X.', 'XXXXXXX', '.X.X.X.', '..XXX..', '...X...'],
 }
 /** Small signs drawn in pixels, in the colour of the text. */

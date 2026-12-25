@@ -73,11 +73,11 @@ describe('a night', () => {
   })
   it('brings boars and badgers later, who want other buildings', () => {
     const at = (nights: number): BaseState => ({ ...ready([['tower', 20, 17], ['sawmill', 14, 14]]), nights })
-    expect(packOf(at(1), packSize(at(1)))).toEqual({ thief: 3, boar: 0, badger: 0 })
+    expect(packOf(at(1), packSize(at(1)))).toEqual({ thief: 3, boar: 0, badger: 0, ram: 0 })
     expect(packOf(at(2), packSize(at(2))).boar).toBeGreaterThan(0)
     expect(packOf(at(6), packSize(at(6))).badger).toBeGreaterThan(0)
     // Nothing to break: then they are all thieves.
-    expect(packOf({ ...ready(), nights: 6 }, 8)).toEqual({ thief: 8, boar: 0, badger: 0 })
+    expect(packOf({ ...ready(), nights: 6 }, 8)).toEqual({ thief: 8, boar: 0, badger: 0, ram: 0 })
   })
   it('breaks buildings, which stay broken until the player pays', () => {
     const start = { ...ready([['sawmill', 14, 14]]), nights: 2, beavers: [] }
@@ -105,7 +105,7 @@ describe('a night', () => {
   })
   it('gives stolen goods back when the thief is caught', () => {
     const night = play(startRaid(ready()), 0)
-    const fox = { id: 900, kind: 'thief' as const, chief: false, health: 0, full: 5, den: t(0, 20), x: 5, y: 20, path: [t(4, 20)], phase: 'out' as const, work: 0, loot: { good: 'log' as const, count: 6 } }
+    const fox = { id: 900, kind: 'thief' as const, chief: false, health: 0, full: 5, den: t(0, 20), x: 5, y: 20, path: [t(4, 20)], phase: 'out' as const, broke: 0, work: 0, loot: { good: 'log' as const, count: 6 } }
     const caught = { ...night, stock: { ...night.stock, log: 34 }, raid: { ...night.raid!, waiting: 0, total: 1, foxes: [fox], stolen: { log: 6 } } }
     const after = play(caught, 1)
     expect(after.stock.log).toBe(40)

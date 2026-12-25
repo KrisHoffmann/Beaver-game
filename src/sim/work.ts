@@ -51,7 +51,7 @@ function start(draft: BaseState, beaver: Beaver, task: Task, isGoal: (tile: Tile
 
 function choose(draft: BaseState, beaver: Beaver): void {
   // Children only play, guards keep watch, and at night everybody stays close to home.
-  if (!beaver.grown || beaver.job === 'guard' || (draft.raid && draft.leaks.length === 0)) return stroll(draft, beaver)
+  if (!beaver.grown || beaver.job === 'guard' || (draft.raid && !draft.raid.day && draft.leaks.length === 0)) return stroll(draft, beaver)
   if (beaver.carry) {
     if (!toBarn(draft, beaver, { kind: 'store' })) beaver.rest = 2
     return

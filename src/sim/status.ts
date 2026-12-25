@@ -22,6 +22,11 @@ export const RECIPES: Record<Building['kind'], Recipe> = {
   stable: { takes: [], makes: [] },
   den: { takes: [], makes: [] },
   walrus: { takes: [], makes: ['clam'] },
+  workshop: { takes: ['plank'], makes: ['crate'] },
+  smithy: { takes: ['iron', 'log'], makes: ['tool'] },
+  wheelwright: { takes: ['crate', 'tool'], makes: ['wheel'] },
+  // The player chooses what a dock ships.
+  dock: { takes: [], makes: RAW_GOODS },
 }
 
 export interface Door {

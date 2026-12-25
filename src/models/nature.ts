@@ -1,3 +1,4 @@
+import { madeGood } from './factories'
 import type { Good } from '../sim/goods'
 import { C } from './palette'
 import { Vox } from './voxel'
@@ -99,6 +100,7 @@ export function goodModel(good: Good): Vox {
     case 'stew': return v.box(-4, 0, -4, 8, 4, 8, C.iron).cut(-4, 0, -4, 1, 4, 1).cut(3, 0, -4, 1, 4, 1).cut(-4, 0, 3, 1, 4, 1).cut(3, 0, 3, 1, 4, 1).box(-3, 4, -3, 6, 1, 6, 0xc98a4a).box(-2, 5, -1, 2, 1, 2, 0xe6cfc0).box(1, 5, 1, 1, 1, 1, C.moss).box(-6, 2, 0, 2, 1, 1, C.dark).box(4, 2, 0, 2, 1, 1, C.dark)
     case 'fish': return v.box(-3, 0, -1, 6, 3, 2, C.fish).box(-2, 0, -1, 4, 1, 2, C.cream).box(3, 0, 0, 1, 2, 1, C.fish).box(4, -0, 0, 1, 3, 1, 0x9c4f26).set(-3, 2, 0, C.dark, 0).set(-3, 2, -1, C.dark, 0).box(-1, 3, 0, 2, 1, 1, 0x9c4f26)
     case 'berry': return v.box(-2, 0, -1, 2, 2, 2, C.berry).box(1, 0, -1, 2, 2, 2, 0x6f50a8).box(0, 0, 1, 2, 2, 2, 0x7a55c0).box(-1, 2, 0, 2, 2, 2, C.berry).box(0, 4, 0, 2, 1, 1, C.moss)
+    case 'crate': case 'tool': case 'wheel': return madeGood(good)
     case 'pie': return v.box(-3, 0, -3, 7, 1, 7, C.iron).box(-4, 1, -4, 9, 1, 9, 0xa8702f).box(-3, 2, -3, 7, 1, 7, 0xd29a4a).box(-1, 3, -1, 3, 1, 3, 0xd9a859).set(0, 3, 0, C.dark)
     case 'jam': return v.box(-2, 0, -2, 5, 5, 5, 0x5c3a86).box(-1, 1, 2, 3, 2, 1, C.cream).box(-2, 5, -2, 5, 1, 5, C.red).box(-1, 6, -1, 3, 1, 3, C.red)
   }

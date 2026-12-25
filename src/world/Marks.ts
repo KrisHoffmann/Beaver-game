@@ -7,6 +7,7 @@ export interface Ghost {
   at: Tile
   size: number
   allowed: boolean
+  facing: number
 }
 
 /** Helpers on the ground while the player digs or builds. */
@@ -39,10 +40,13 @@ export class Marks {
     }
     path.forEach((t, i) => mark(t, (i + Math.floor(time * 8)) % 4 === 0 ? 0xd8f4f8 : 0x4fb4cc))
     if (ghost) {
-      const { at, size, allowed, shape } = ghost
+      const { at, size, allowed, shape, facing } = ghost
       for (let i = 0; i < size * size; i++) mark({ x: at.x + (i % size), y: at.y + Math.floor(i / size) }, allowed ? 0xb4f07a : 0xe0543f, 1.4)
       this.ghost.geometry = shape
-      this.ghost.position.set(at.x, 0.12 + Math.sin(time * 4) * 0.04, at.y)
+      // The shape starts in its corner but turns around its middle.
+      const [half, turn] = [size / 2, (-facing * Math.PI) / 2]
+      this.ghost.rotation.y = turn
+      this.ghost.position.set(at.x + half - half * (Math.cos(turn) + Math.sin(turn)), 0.12 + Math.sin(time * 4) * 0.04, at.y + half - half * (Math.cos(turn) - Math.sin(turn)))
       this.look.color.set(allowed ? 0xffffff : 0xff9080)
     }
     this.ghost.visible = ghost !== null

@@ -108,7 +108,7 @@ describe('dam', () => {
     })
   })
   it('grows to level 9, but only after enough nights', () => {
-    const rich = { log: 20000, plank: 20000, stone: 20000, iron: 20000, gold: 20000, crystal: 20000 }
+    const rich = { log: 20000, plank: 20000, stone: 20000, iron: 20000, gold: 20000, crystal: 20000, crate: 20000, tool: 20000, wheel: 20000 }
     let state = village()
     BALANCE.damNights.forEach((nights, i) => {
       if (nights) expect(raiseDam({ ...state, nights: nights - 1, stock: { ...state.stock, ...rich } }).damLevel).toBe(i + 1)

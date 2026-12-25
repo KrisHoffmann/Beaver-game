@@ -27,6 +27,8 @@ export interface Beaver extends Resident, Tile {
   carry: { good: Good; count: number } | null
   /** Seconds of work done on the current task. */
   work: number
+  /** 1 is well fed, 0 is hungry. */
+  food: number
   /** Seconds to rest before choosing something new. */
   rest: number
   /** Sent by a friend, to stand guard for a few nights. */
@@ -42,7 +44,7 @@ export const nameOf = (count: number): string => NAMES[count % NAMES.length]!
 export const newBeaver = (id: number, home: number, tile: Tile, resident: Resident, count = 0, species: Species = 'beaver'): Beaver => ({
   id, home, species, practice: {}, ...resident, x: tile.x, y: tile.y,
   name: nameOf(count),
-  job: 'helper', path: [], task: null, carry: null, work: 0, rest: 0,
+  job: 'helper', path: [], task: null, carry: null, work: 0, food: 1, rest: 0,
 })
 
 /** Give a grown beaver another job. It drops what it was doing, but keeps what it carries. */

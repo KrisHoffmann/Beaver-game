@@ -4,6 +4,10 @@ export interface Screen {
   x: number
   y: number
 }
+/** A press of the mouse button, with or without shift. */
+export interface Click {
+  shift: boolean
+}
 /** What the game does with a single finger. */
 export interface Gestures {
   /** Return true to use this drag for the current tool instead of moving the camera. */
@@ -12,7 +16,10 @@ export interface Gestures {
   end(): void
   /** A second finger came down: forget the drag. */
   cancel(): void
-  tap(at: Screen): void
+  /** `mouse` is left out for a finger. */
+  tap(at: Screen, mouse?: Click): void
+  /** The mouse moves without a button pressed. */
+  hover(at: Screen): void
 }
 
 const TAP_DISTANCE = 9
@@ -91,7 +98,10 @@ export class Controls {
 
   private move(e: PointerEvent): void {
     const before = this.fingers.get(e.pointerId)
-    if (!before) return
+    if (!before) {
+      if (e.pointerType === 'mouse') this.gestures.hover(this.point(e))
+      return
+    }
     const at = this.point(e)
     if (this.fingers.size > 1) return this.pinch(e.pointerId, before, at)
     if (!this.moved && Math.hypot(at.x - this.start.x, at.y - this.start.y) < TAP_DISTANCE) return
@@ -123,7 +133,7 @@ export class Controls {
     if (!complete) this.gestures.cancel()
     else if (!this.moved && this.looking) this.gestures.cancel()
     else if (!this.moved) {
-      this.gestures.tap(this.start)
+      this.gestures.tap(this.start, e.pointerType === 'mouse' ? { shift: e.shiftKey } : undefined)
       this.gestures.cancel()
     } else if (this.drawing) this.gestures.end()
     else if (e.timeStamp - this.lastMove < 60) this.rig.fling(this.velocity.x, this.velocity.z)

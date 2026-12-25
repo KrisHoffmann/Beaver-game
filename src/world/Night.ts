@@ -25,7 +25,7 @@ export class Night {
   }
 
   update(state: BaseState, seconds: number, middle: Vector3): void {
-    const goal = state.raid ? 1 : this.dark
+    const goal = state.raid && !state.raid.day ? 1 : this.dark
     dusk.value += Math.max(-seconds * 0.5, Math.min(seconds * 0.5, goal - dusk.value))
     const dark = dusk.value * dusk.value * (3 - 2 * dusk.value)
     this.sun.color.lerpColors(this.day.sun, MOON.sun, dark)
@@ -52,7 +52,7 @@ interface Spot {
 const far = (a: Spot, b: Vector3): number => Math.hypot(a.x - b.x, a.z - b.z)
 
 function lampSpots(state: BaseState): Spot[] {
-  const lanterns = state.decor.flatMap((d, i) => (d === 'lantern' || d === 'gate' ? [{ x: tileAt(i).x + 0.5, y: 1.3, z: tileAt(i).y + 0.7 }] : []))
+  const lanterns = state.decor.flatMap((d, i) => (d === 'lantern' || d === 'gate' || d === 'irongate' ? [{ x: tileAt(i).x + 0.5, y: 1.3, z: tileAt(i).y + 0.7 }] : []))
   const homes = state.buildings.filter((b) => b.level > 0 && (HOMES[b.kind] || b.kind === 'guild' || b.kind === 'tower' || b.kind === 'barn'))
   // Crystals light up the depths of the cave.
   const crystals = LANDS[state.place].deposits.filter((d) => d.good === 'crystal' && DIRS.some((dir) => state.rock[tileIndex(neighbour(d, dir))] === 0))

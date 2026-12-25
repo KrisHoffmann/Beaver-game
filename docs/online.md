@@ -6,7 +6,7 @@
 | Database and accounts | Supabase project `beaver-game` (`nqlcyyjcuyrgbbhuovla`, Frankfurt) in the organization `Krishoffmann`, **Free plan**: pauses after a week without use, 500 MB database |
 | Database password | `.env.supabase.local` on Kris' computer (gitignored) |
 
-Both are separate from Corpus. Deploys go through the CLI; pushing to GitHub does not deploy.
+Both are separate from Corpus. Since 2026-12-25 the Vercel project is connected to `KrisHoffmann/Beaver-game`: **every push to `main` goes live**. The build type-checks but does not run the tests, so run those before pushing.
 
 ## How it works
 

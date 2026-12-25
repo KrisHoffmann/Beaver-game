@@ -23,6 +23,8 @@ export interface Fox extends Tile {
   path: Tile[]
   /** On its way in, taking goods, or running home with them. */
   phase: 'in' | 'steal' | 'out'
+  /** Pieces of wall this one broke. */
+  broke: number
   /** Seconds spent biting or stealing. */
   work: number
   loot: { good: Good; count: number } | null
@@ -47,6 +49,10 @@ export interface Raid {
   chased: number
   /** Buildings broken so far. */
   smashed: number
+  /** By daylight: a small pack, and everybody keeps working. */
+  day: boolean
+  /** Picks the side for thieves by daylight. */
+  side: number
   stolen: Amounts
   /** Bites taken so far, per barrier tile. */
   bites: Record<number, number>
@@ -67,6 +73,9 @@ export interface NightReport {
 }
 
 const R = BALANCE.raid
+const D = BALANCE.day
+/** From here on somebody must keep watch by day as well. */
+export const dayRaids = (state: Pick<BaseState, 'place' | 'damLevel'>): boolean => state.place === 'valley' && state.damLevel >= D.fromDamLevel
 
 /** Who raids each place, compared with the foxes of the valley. */
 export const RAIDERS: Record<PlaceId, { health: number; speed: number; extra: number; reward: Amounts; rewardPerNight: Amounts }> = {
@@ -99,11 +108,11 @@ export function startRaid(state: BaseState): BaseState {
 }
 
 /** Mutates the draft. Everybody drops their work and comes home. */
-function begin(draft: BaseState, early = false): void {
-  const total = packSize(draft)
-  draft.raid = { foxes: [], shots: [], waiting: total, total, spawnIn: 2, chased: 0, smashed: 0, stolen: {}, bites: {}, early, guards: {} }
+function begin(draft: BaseState, early = false, day = false): void {
+  const total = day ? Math.min(D.most, D.thieves + Math.floor(draft.nights / D.nightsPerThief)) : packSize(draft)
+  draft.raid = { foxes: [], shots: [], waiting: total, total, spawnIn: 2, chased: 0, smashed: 0, day, side: day ? Math.floor(random(draft) * 50) : 0, stolen: {}, bites: {}, early, guards: {} }
   draft.report = null
-  for (const b of draft.beavers) Object.assign(b, { task: null, path: [], work: 0, rest: 0 })
+  for (const b of draft.beavers) if (!day || b.job === 'guard') Object.assign(b, { task: null, path: [], work: 0, rest: 0 })
 }
 
 /** One step of a night. Mutates the draft. */
@@ -111,6 +120,13 @@ export function stepRaid(draft: BaseState, seconds: number): void {
   if (!draft.raid && draft.threat !== null) {
     draft.threat -= seconds
     if (draft.threat <= 0) begin(draft)
+  }
+  if (!draft.raid && dayRaids(draft) && foxesKnow(draft)) {
+    draft.prowl -= seconds
+    if (draft.prowl <= 0) {
+      draft.prowl = D.seconds
+      begin(draft, false, true)
+    }
   }
   const { raid } = draft
   if (!raid) return
@@ -130,15 +146,16 @@ function spawn(draft: BaseState, raid: Raid): void {
   raid.spawnIn = Math.max(R.leastBetween, R.secondsBetween - draft.nights * R.secondsLessPerNight)
   const kind = kindOf(draft, raid.total - raid.waiting, raid.total)
   raid.waiting--
-  const chief = raid.waiting === 0 && chiefComes(draft.nights)
-  const health = R.health * RAIDERS[draft.place].health * R.healthGrowth ** draft.nights * (chief ? R.chiefHealth : 1) * TRAITS[kind].health * (1 - bonus(draft, 'calm'))
+  const chief = raid.waiting === 0 && !raid.day && chiefComes(draft.nights)
+  const health = (raid.day ? D.health : 1) * R.health * RAIDERS[draft.place].health * R.healthGrowth ** draft.nights * (chief ? R.chiefHealth : 1) * TRAITS[kind].health * (1 - bonus(draft, 'calm'))
   const den = draft.rock.length ? darkCorner(draft) : nearestOpen(draft, edgeTile(draft, raid))
-  raid.foxes.push({ id: draft.nextId++, kind, chief, health, full: health, den, x: den.x, y: den.y, path: route(draft, den, kind), phase: 'in', work: 0, loot: null })
+  raid.foxes.push({ id: draft.nextId++, kind, chief, health, full: health, den, x: den.x, y: den.y, path: route(draft, den, kind), phase: 'in', broke: 0, work: 0, loot: null })
 }
 
 /** The pack splits up evenly over the sides it comes from, a few tiles apart. */
 function edgeTile(draft: BaseState, raid: Raid): Tile {
-  const fronts = frontsOf(draft)
+  // By daylight they come from another side every time.
+  const fronts = raid.day ? frontsOf({ ...draft, nights: raid.side }).slice(0, 1) : frontsOf(draft)
   const { side, at } = fronts[raid.waiting % fronts.length]!
   const aside = Math.floor(random(draft) * 5) - 2
   return side === 'south'
@@ -172,7 +189,10 @@ function finish(draft: BaseState, raid: Raid): void {
   const won = raid.chased >= raid.total * R.winShare
   const reward = won ? rewardFor(draft, raid.early) : {}
   const cap = storageCap(draft)
-  for (const good of GOODS) draft.stock[good] = Math.max(draft.stock[good], Math.min(cap, draft.stock[good] + (reward[good] ?? 0)))
+  const share = raid.day ? D.reward : 1
+  for (const good of GOODS) draft.stock[good] = Math.max(draft.stock[good], Math.min(cap, draft.stock[good] + Math.round((reward[good] ?? 0) * share)))
+  // A visit by daylight is no night: nothing else changes.
+  if (raid.day) return void (draft.raid = null)
   const { shared } = draft
   if (won) {
     if (chiefComes(draft.nights)) shared.offer ??= drawCards(draft, draft.nights)

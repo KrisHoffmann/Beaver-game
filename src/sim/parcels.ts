@@ -23,6 +23,8 @@ export interface Parcel {
 }
 
 const P = BALANCE.parcel
+/** Goods the server lets through. */
+export const SENDABLE = GOODS.filter((g) => !['crate', 'tool', 'wheel'].includes(g))
 /** How much of a good fits in one parcel. The server knows the same limits. */
 export const parcelMost = (good: Good): number =>
   (DISHES as readonly Good[]).includes(good) ? 1 : (P.rare as Amounts)[good] ?? P.most

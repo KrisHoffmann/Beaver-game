@@ -1,4 +1,5 @@
-import type { Amounts, Dish, Ore } from './goods'
+import type { BuildingKind } from './catalog'
+import type { Amounts, Dish, Ore, RawGood } from './goods'
 
 // Every tunable number lives here, except building costs (catalog.ts). All values are first guesses.
 export const BALANCE = {
@@ -32,11 +33,11 @@ export const BALANCE = {
     { plank: 10, stone: 15 },
     { log: 80, plank: 100, stone: 100 },
     { plank: 1200, stone: 900, iron: 60 },
-    { plank: 2200, stone: 2000, iron: 800 },
-    { plank: 4000, stone: 3500, iron: 1500, gold: 800, crystal: 300 },
-    { plank: 8000, stone: 7000, iron: 3000, gold: 2500, crystal: 1200 },
-    { plank: 14000, stone: 10000, iron: 5000, gold: 5000, crystal: 3500 },
-    { plank: 20000, stone: 16000, iron: 9000, gold: 9000, crystal: 8000 },
+    { plank: 2200, stone: 2000, iron: 800, crate: 150 },
+    { plank: 4000, stone: 3500, iron: 1500, gold: 800, crystal: 300, crate: 400, tool: 150 },
+    { plank: 8000, stone: 7000, iron: 3000, gold: 2500, crystal: 1200, crate: 800, tool: 500, wheel: 100 },
+    { plank: 14000, stone: 10000, iron: 5000, gold: 5000, crystal: 3500, crate: 1500, tool: 1200, wheel: 400 },
+    { plank: 20000, stone: 16000, iron: 9000, gold: 9000, crystal: 8000, crate: 3000, tool: 2500, wheel: 1200 },
   ] as Amounts[],
   /** Nights the village must have survived before each of those upgrades. */
   damNights: [0, 1, 2, 4, 7, 10, 13, 16],
@@ -72,12 +73,14 @@ export const BALANCE = {
   tripsPerLevel: 1,
 
   /** Seconds of work per item in a machine, and the speed gained per building level. */
-  workSeconds: { nursery: 6, sawmill: 2.2, holt: 7, berries: 6, walrus: 7 },
+  workSeconds: { nursery: 6, sawmill: 2.2, holt: 7, berries: 6, walrus: 7, workshop: 6, smithy: 8, wheelwright: 12, dock: 1.5 } as Partial<Record<BuildingKind, number>>,
   machineSpeedPerLevel: 0.5,
   /** Finished items a building holds before it pauses. */
   outputBuffer: 3,
-  /** Logs that can wait in front of a sawmill. */
-  sawInputBuffer: 5,
+  /** Items of each kind that can wait inside a machine, or twice what it needs if that is more. */
+  inputBuffer: 5,
+  /** What machines use for one item. */
+  needs: { sawmill: { log: 1 }, workshop: { plank: 3 }, smithy: { iron: 2, log: 2 }, wheelwright: { crate: 1, tool: 1 } } as Partial<Record<BuildingKind, Partial<Record<RawGood, number>>>>,
   /** Other goods that can queue inside a sawmill on their way through. */
   passBuffer: 3,
   /** Storage per good, per barn level. */
@@ -108,9 +111,33 @@ export const BALANCE = {
     /** Seconds a boar or badger needs to break a building. */
     smashSeconds: 4,
     smashSecondsPerLevel: 1.5,
+    /** Pieces of wall a ram breaks before it has had enough. */
+    ramPieces: 4,
     loot: 6,
     /** Share of the foxes that must be chased off to win the night. */
     winShare: 0.6,
+  },
+  /** Thieves by daylight, so a big village always needs somebody on watch. */
+  day: {
+    fromDamLevel: 5,
+    /** Seconds of play between visits. */
+    seconds: 540,
+    thieves: 2,
+    /** One more for every so many nights won. */
+    nightsPerThief: 4,
+    most: 8,
+    /** They are weaker than those of the night. */
+    health: 0.7,
+    reward: 0.4,
+  },
+  hunger: {
+    fromDamLevel: 3,
+    /** Seconds from well fed to hungry. */
+    seconds: 600,
+    /** Part of the bar that one berry, fish or clam fills. */
+    perMeal: 0.5,
+    /** Speed of hungry animals. */
+    slow: 0.6,
   },
   outpost: {
     /** Seconds of play between raids on an outpost. These come by themselves. */
@@ -157,6 +184,8 @@ export const BALANCE = {
     stew: { needs: { clam: 8, herb: 6 }, seconds: 60 },
   } as Record<Dish, { needs: Amounts; seconds: number }>,
   maxHearts: 5,
+  /** Dishes for each next heart. A feast takes nineteen. */
+  heartCosts: [1, 2, 3, 5, 8],
   /** A full row is a feast, worth this many hearts extra. */
   feastHearts: 2,
   /** Share of what a building cost that a repair takes, in logs and again in stone. Never planks: the sawmill may be broken. */

@@ -6,7 +6,7 @@ import type { Good } from '../sim/goods'
 
 export const GOOD_NAMES: Record<Good, string> = {
   log: 'Logs', plank: 'Planks', stone: 'Stone', fish: 'Fish', berry: 'Berries', pie: 'Fish pie', jam: 'Berry jam',
-  iron: 'Iron', gold: 'Gold', crystal: 'Crystal', herb: 'Herbs', clam: 'Clams', stew: 'Clam stew',
+  iron: 'Iron', gold: 'Gold', crystal: 'Crystal', herb: 'Herbs', clam: 'Clams', crate: 'Crates', tool: 'Tools', wheel: 'Wheels', stew: 'Clam stew',
 }
 export const BUILDING_WORDS: Record<BuildingKind, { name: string; about: string }> = {
   lodge: { name: 'Beaver lodge', about: 'Home of a beaver family. Every level makes the family bigger or stronger.' },
@@ -21,6 +21,10 @@ export const BUILDING_WORDS: Record<BuildingKind, { name: string; about: string 
   stable: { name: 'Yak stable', about: 'Home of a yak family. Yaks find herbs quickly and carry more.' },
   den: { name: 'Bear den', about: 'Home of a polar bear family. Bears are the strongest guards.' },
   walrus: { name: 'Wally’s rock', about: 'Wally the walrus dives for clams. Dig a canal from here to the barn.' },
+  workshop: { name: 'Workshop', about: 'Builds crates out of planks. Let a canal bring them here from a sawmill or a dock.' },
+  smithy: { name: 'Smithy', about: 'Forges tools out of iron and logs. It needs both, so bring two canals here, or mix them on one.' },
+  wheelwright: { name: 'Wheelwright', about: 'Puts wheels together from crates and tools. The end of a long line.' },
+  dock: { name: 'Loading dock', about: 'Lifts goods out of the barn and sets them afloat. You choose what it ships.' },
   holt: { name: 'Otter holt', about: 'A cosy burrow near the lake.' },
 }
 /** What the next lodge level brings, starting with level 2. */
@@ -35,7 +39,9 @@ export const DECOR_WORDS: Record<DecorKind, { name: string; about: string }> = {
   path: { name: 'Stone path', about: 'Beavers walk faster on it.' },
   fence: { name: 'Fence', about: 'Raiders have to bite through it. Beavers walk around it.' },
   wall: { name: 'Stone wall', about: 'Four times as strong as a fence.' },
-  ironwall: { name: 'Iron wall', about: 'The strongest wall there is.' },
+  ironwall: { name: 'Iron wall', about: 'Far stronger than stone.' },
+  crystalwall: { name: 'Crystal wall', about: 'The strongest wall there is.' },
+  irongate: { name: 'Iron gate', about: 'A gate that holds much longer.' },
   gate: { name: 'Gate', about: 'Lets beavers through a wall, but not raiders.' },
   lantern: { name: 'Lantern', about: 'A warm light.' },
   flowers: { name: 'Flower bed', about: 'Just pretty.' },
@@ -49,7 +55,7 @@ export const JOB_WORDS: Record<Job, { name: string; about: string }> = {
   gatherer: { name: 'Gatherer', about: 'Only picks herbs, faster' },
 }
 export const GUILD_WORDS: Record<Trade, string> = {
-  builder: 'Builders', lumberjack: 'Woodcutters', miner: 'Miners', gatherer: 'Gatherers', guard: 'Night watch',
+  builder: 'Builders', lumberjack: 'Woodcutters', miner: 'Miners', gatherer: 'Gatherers', guard: 'The watch',
 }
 /** Rank 0 to 4 in a trade. */
 export const RANKS = ['Beginner', 'Skilled', 'Expert', 'Master', 'Legendary']

@@ -1,16 +1,16 @@
 import { sfx } from '../sfx'
 import { otterHere, raiseDam, type BaseState } from '../sim/base'
 import { assignJob, type Job } from '../sim/beaver'
-import { repairBuildings, upgradeBuilding } from '../sim/build'
+import { upgradeBuilding } from '../sim/build'
 import type { BuildingKind, DecorKind } from '../sim/catalog'
-import type { Dish, Friend, Good } from '../sim/goods'
-import { collectDish, cook, feed } from '../sim/kitchen'
+import type { Friend, Good } from '../sim/goods'
+import { collectDish, feed } from '../sim/kitchen'
 import { DAM_LEFT, DAM_RIGHT, DAM_ROW } from '../sim/map'
 import { startRaid } from '../sim/raid'
 import { advanceRealm, all, buildRoad, connections, digTunnel, found, goTo, here, newRealm, put, setFlow, type Outpost, type Realm } from '../sim/realm'
 import { BALANCE } from '../sim/balance'
 import { comeBack, evacuate, lastStand } from '../sim/refuge'
-import { chooseCharm, raiseGuild, staffGuild, type Trade } from '../sim/village'
+import { chooseCharm } from '../sim/village'
 import type { PlaceId } from '../sim/lands'
 import { loadGame, needsIntro, saveGame } from '../storage'
 import { Labels } from '../ui/Labels'
@@ -18,7 +18,8 @@ import { MiniMap } from '../ui/MiniMap'
 import { Ui } from '../ui/Ui'
 import { hintFor } from '../ui/hint'
 import { World } from '../world/World'
-import { Controls, type Screen } from './Controls'
+import { simpleAct } from './acts'
+import { Controls, type Click, type Screen } from './Controls'
 import { Colony } from './Colony'
 import { Tools } from './Tools'
 import { live } from './life'
@@ -55,7 +56,7 @@ export class Game {
     this.tools = new Tools(this.world, () => this.base, (next) => this.change(next))
     const { tools } = this
     this.controls = new Controls(view, this.world.rig, {
-      begin: (at) => tools.begin(at), drag: (at) => tools.drag(at), end: () => tools.end(), cancel: () => tools.cancel(), tap: (at) => this.tap(at),
+      begin: (at) => tools.begin(at), drag: (at) => tools.drag(at), end: () => tools.end(), cancel: () => tools.cancel(), tap: (at, mouse) => this.tap(at, mouse), hover: (at) => tools.hover(at),
     })
     if (saved) this.welcome(saved, now)
     this.colony = new Colony({
@@ -178,20 +179,22 @@ export class Game {
     const id = Number(detail)
     // The welcome sheet opens before there is anything online.
     if (!this.colony || this.colony.visit && !VISITOR.includes(name!)) return
+    const simple = simpleAct(this.base, name!, detail, extra)
+    if (simple) return void (this.change(simple[0]) && simple[1]())
     switch (name) {
+      case 'spin': return this.tools.turn()
       case 'opened': return this.colony.opened()
       case 'net': return void this.colony.act(detail, extra, more, this.ui.values())
       case 'evacuate': return void (this.changeAll(evacuate(this.realm, detail as Outpost, Number(extra))) && sfx.good())
       case 'comeback':
         if (!this.changeAll(comeBack(this.realm, detail as Outpost))) return
-        sfx.great()
-        return lastStand(this.realm.places[detail as Outpost]!) ? undefined : this.ui.dismiss()
+        return sfx.great(), lastStand(this.realm.places[detail as Outpost]!) ? undefined : this.ui.dismiss()
       case 'mode': return this.setMode({ kind: detail as 'look' | 'dig' | 'clear' | 'mine' })
       case 'decor': return this.setMode({ kind: 'decor', decor: detail as DecorKind })
-      case 'place': return this.setMode({ kind: 'place', building: detail as BuildingKind, at: this.tools.freeSpot(detail as BuildingKind), moving: null })
+      case 'place': return this.setMode({ kind: 'place', building: detail as BuildingKind, at: this.tools.freeSpot(detail as BuildingKind), moving: null, facing: 0 })
       case 'move': {
         const b = this.base.buildings.find((o) => o.id === id)
-        if (b) this.setMode({ kind: 'place', building: b.kind, at: { x: b.x, y: b.y }, moving: id })
+        if (b) this.setMode({ kind: 'place', building: b.kind, at: { x: b.x, y: b.y }, moving: id, facing: b.facing })
         return
       }
       case 'confirm': return this.tools.confirm()
@@ -202,8 +205,6 @@ export class Game {
           this.world.animals.cheer(id, this.time)
         }
         return
-      case 'staff': return void (this.change(staffGuild(this.base, detail as Trade, extra === '1' ? 1 : -1)) && sfx.good())
-      case 'teach': return void (this.change(raiseGuild(this.base, detail as Trade)) && sfx.great())
       case 'charm':
         this.done(chooseCharm(this.base, detail), sfx.great)
         return this.world.animals.cheer('all', this.time)
@@ -215,20 +216,14 @@ export class Game {
       case 'tunnel': return void (this.changeAll(digTunnel(this.realm, detail as Outpost)) && sfx.great())
       case 'road': return void (this.changeAll(buildRoad(this.realm)) && sfx.great())
       case 'flow': return void (this.realm.places[detail as Outpost] && this.change(setFlow(this.realm.places[detail as Outpost]!, extra as Good)))
-      case 'repair':
-        if (this.change(repairBuildings(this.base, detail === 'all' ? null : Number(detail)))) sfx.good()
-        return
       case 'mourn':
         this.changeAll({ ...this.realm, fallen: null })
         return this.ui.dismiss()
       case 'raid':
-        if (!this.change(startRaid(this.base))) return
-        this.setMode({ kind: 'look' })
-        return sfx.howl()
+        return void (this.change(startRaid(this.base)) && (this.setMode({ kind: 'look' }), sfx.howl()))
       case 'dam':
         if (this.change(raiseDam(this.base))) this.celebrateDam()
         return
-      case 'cook': return void (this.change(cook(this.base, detail as Dish)) && sfx.good())
       case 'collect': return this.collect()
       case 'feed':
         this.done(feed(this.realm.places.valley, detail as Friend), sfx.great)
@@ -266,8 +261,8 @@ export class Game {
   }
 
   /** A tap while looking around opens whatever is there. */
-  private tap(at: Screen): void {
-    if (this.tools.mode.kind !== 'look') return this.tools.tap(at)
+  private tap(at: Screen, mouse?: Click): void {
+    if (this.tools.mode.kind !== 'look') return this.tools.tap(at, mouse)
     for (const animal of this.world.animals.places()) {
       const p = this.world.rig.screen(animal)
       if (Math.hypot(p.x - at.x, p.y - at.y) > 24) continue
@@ -284,6 +279,11 @@ export class Game {
       if (building.kind === 'kitchen' && this.base.kitchen.ready) this.collect()
       else this.ui.open(`building:${building.id}`)
       return
+    }
+    const wall = this.tools.barrierAt(at)
+    if (wall !== null) {
+      sfx.tap()
+      return this.ui.open(`wall:${wall}`)
     }
     const p = this.world.rig.ground(at.x, at.y)
     const mouth = p && this.world.portals.at(p.x, p.z)

@@ -3,7 +3,7 @@
 A mobile base-building game (Clash of Clans meets Hay Day) with animals. You start as a beaver; your dam is the base you expand and defend. `beaver-game` is a working title.
 
 - `docs/game-design.md`: the concept, core loop, first playable version and open questions. **Read before designing or building a feature.** It separates Kris' decisions from proposals.
-- **Status:** playable 3D game in block style with three places: beaver valley, cave and snow outpost, joined by tunnels or a walled road. Buildings, families of four species, jobs with ranks, guilds, charms, canals, kitchen, raids per place, saving, offline progress, and colonies: accounts, online saves, visiting, parcels and guards on loan. Live at https://beaver-game-gamma.vercel.app. Not built yet: more biomes, raids between players, native builds.
+- **Status:** playable 3D game in block style with three places: beaver valley, cave and snow outpost, joined by tunnels or a walled road. Buildings that can be turned, production lines (crates, tools, wheels), hunger, walls with levels, families of four species, jobs with ranks, guilds, charms, canals, kitchen, raids per place, saving, offline progress, and colonies: accounts, online saves, visiting, parcels and guards on loan. Live at https://beaver-game-gamma.vercel.app. Not built yet: more biomes, raids between players, native builds.
 
 - `docs/online.md`: accounts, database, hosting. **Read before changing anything online.**
 
@@ -19,7 +19,7 @@ Keep this file short: current rules and state only. Feature history and the "why
 | `npm run build` | Type-check plus production build |
 | `node scripts/check-online.mjs` | Tries to cheat the real server with temporary players. Run after every database change |
 | `node scripts/watch-play.mjs [minutes]` | Logs how the online villages grow, read-only, to `.playlog/` (gitignored). Use it to tune balance |
-| `vercel deploy --prod` | Put the game online. Only when Kris asks |
+| `git push` | **Puts the game online**: Vercel builds every push to `main`. Only when Kris asks |
 
 Before each commit: tests, typecheck and lint pass. For visual changes, also look at the running game.
 
@@ -44,7 +44,7 @@ TypeScript, three.js, Vite, Vitest. Planned: Capacitor for iOS/Android, with the
 
 - Code, comments, docs and commits in English.
 - Files at most 300 lines (ESLint enforces this). Split by responsibility.
-- Mobile-first, portrait, touch targets of at least 44 px.
+- PC first for now (Kris, 2026-12-25: both players prefer a laptop): mouse, keyboard and wide screens, in `src/ui/desk.css`. Keep phones working: portrait, touch targets of at least 44 px.
 - Visual quality matters to Kris: new things get proper illustrations, animation and sound feedback, not placeholders.
 - No emoji as icons in the game; use proper art or SVG.
 - Player-facing text: put it in per-language files, with a check that languages stay in sync, as soon as a second language is added.

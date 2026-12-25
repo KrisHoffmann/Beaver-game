@@ -1,14 +1,14 @@
 import { sfx } from '../sfx'
 import { buildingOn, isActive, makeBuilding, type BaseState } from '../sim/base'
-import { clearTile, fits, markRock, moveBuilding, placeBuilding, placeDecor } from '../sim/build'
+import { clearTile, countOf, fits, limitOf, markRock, moveBuilding, placeBuilding, placeDecor } from '../sim/build'
 import { completePath, dragPath, drawCanal, extendPath } from '../sim/canals'
-import { BUILDINGS, type BuildingKind } from '../sim/catalog'
-import { isLand, tileIndex, type Tile } from '../sim/map'
+import { BARRIERS, BUILDINGS, type BuildingKind } from '../sim/catalog'
+import { isLand, tileIndex, type Dir, type Tile } from '../sim/map'
 import type { Ghost } from '../world/Marks'
 import { buildingShape } from '../world/Village'
 import type { World } from '../world/World'
 import { ROCK_HEIGHT } from '../world/land'
-import type { Screen } from './Controls'
+import type { Click, Screen } from './Controls'
 import type { Mode } from './mode'
 
 /** Tiles between a suggested place and other buildings. */
@@ -46,16 +46,36 @@ export class Tools {
     if (this.mode.kind !== 'place') return null
     const { building, at, moving } = this.mode
     const old = this.base.buildings.find((b) => b.id === moving)
-    return { at, size: BUILDINGS[building].size, allowed: fits(this.base, building, at, old), shape: buildingShape(building, Math.max(1, old?.level ?? 1)) }
+    return { at, size: BUILDINGS[building].size, allowed: fits(this.base, building, at, old), shape: buildingShape(building, Math.max(1, old?.level ?? 1)), facing: this.mode.facing }
   }
 
-  confirm(): void {
+  /** Turn what is being placed by a quarter. */
+  turn(): void {
     if (this.mode.kind !== 'place') return
-    const { building, at, moving } = this.mode
-    if (!this.change(moving === null ? placeBuilding(this.base, building, at) : moveBuilding(this.base, moving, at))) return sfx.no()
+    this.mode = { ...this.mode, facing: ((this.mode.facing + 1) % 4) as Dir }
+    sfx.tap()
+  }
+
+  /** The mouse moves without a button pressed: what is being placed follows it. */
+  hover(at: Screen): void {
+    if (this.mode.kind === 'place' && !this.grip) this.follow(at, true)
+  }
+  private follow(at: Screen, silent = false): void {
+    const tile = this.tileAt(at)
+    if (!tile || this.mode.kind !== 'place') return
+    const { size } = BUILDINGS[this.mode.building]
+    this.moveGhost({ x: tile.x - Math.floor((size - 1) / 2), y: tile.y - Math.floor((size - 1) / 2) }, silent)
+  }
+
+  /** `more` keeps the same building in hand, as long as there may be another. */
+  confirm(more = false): void {
+    if (this.mode.kind !== 'place') return
+    const { building, at, moving, facing } = this.mode
+    if (!this.change(moving === null ? placeBuilding(this.base, building, at, facing) : moveBuilding(this.base, moving, at, facing))) return sfx.no()
     const { size } = BUILDINGS[building]
     this.world.particles.burst(at.x + size / 2, 0.2, at.y + size / 2, [0x7a5a3a, 0xb58a57, 0x86a548], 24, 2.6)
     sfx.dig()
+    if (more && moving === null && countOf(this.base, building) < limitOf(this.base, building)) return
     this.use({ kind: 'look' })
   }
 
@@ -77,6 +97,16 @@ export class Tools {
       hidden ??= at
     }
     return cramped ?? hidden ?? from
+  }
+
+  /** The wall, fence or gate under a point, also when only its top is there. */
+  barrierAt({ x, y }: Screen): number | null {
+    for (const height of [0.7, 0]) {
+      const p = this.world.rig.ground(x, y, height)
+      const tile = p && { x: Math.floor(p.x), y: Math.floor(p.z) }
+      if (tile && isLand(tile) && BARRIERS[this.base.decor[tileIndex(tile)]!]) return tileIndex(tile)
+    }
+    return null
   }
 
   tileAt({ x, y }: Screen): Tile | null {
@@ -131,10 +161,10 @@ export class Tools {
     } else this.edit(tile, false)
   }
 
-  private moveGhost(at: Tile): void {
+  private moveGhost(at: Tile, silent = false): void {
     if (this.mode.kind !== 'place' || !isLand(at) || (at.x === this.mode.at.x && at.y === this.mode.at.y)) return
     this.mode = { ...this.mode, at }
-    sfx.tap()
+    if (!silent) sfx.tap()
   }
 
   /** The building that is seen under the finger, also when that is its roof. */
@@ -176,11 +206,14 @@ export class Tools {
   }
 
   /** A tap with a tool in hand. */
-  tap(at: Screen): void {
+  tap(at: Screen, mouse?: Click): void {
+    if (mouse && this.mode.kind === 'place') {
+      this.follow(at, true)
+      return this.confirm(mouse.shift)
+    }
     const tile = this.tileAt(at)
     if (!tile) return
     if (this.mode.kind !== 'place') return this.edit(tile, true)
-    const { size } = BUILDINGS[this.mode.building]
-    if (!this.grip) this.moveGhost({ x: tile.x - Math.floor((size - 1) / 2), y: tile.y - Math.floor((size - 1) / 2) })
+    if (!this.grip) this.follow(at)
   }
 }

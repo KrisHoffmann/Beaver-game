@@ -1,7 +1,7 @@
 import { BALANCE } from '../sim/balance'
 import { canPay } from '../sim/base'
-import { GOODS, type Good } from '../sim/goods'
-import { parcelMost, volunteer, whereNeeded, type Parcel } from '../sim/parcels'
+import type { Good } from '../sim/goods'
+import { SENDABLE, parcelMost, volunteer, whereNeeded, type Parcel } from '../sim/parcels'
 import type { Realm } from '../sim/realm'
 import { rankOf } from '../sim/village'
 import type { Member } from '../online/api'
@@ -70,7 +70,7 @@ export function send(social: Social, id: string): string {
   if (!to) return ''
   const { home } = social
   const { valley } = home.places
-  const tiles = GOODS.filter((g) => valley.stock[g] > 0).map((g: Good) => {
+  const tiles = SENDABLE.filter((g) => valley.stock[g] > 0).map((g: Good) => {
     const count = Math.min(parcelMost(g), valley.stock[g])
     return `<button class="tile small" data-act="net:goods:${id}:${g}" ${social.online.busy ? 'aria-disabled="true"' : ''}>${pic(g)}<b>${count} ${GOOD_NAMES[g].toLowerCase()}</b><small>of ${valley.stock[g]}</small></button>`
   })

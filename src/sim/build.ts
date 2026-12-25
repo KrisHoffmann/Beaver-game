@@ -1,9 +1,10 @@
 import { BALANCE } from './balance'
 import { canPay, covers, isFree, makeBuilding, pay, type BaseState, type Building } from './base'
 import { growFamily } from './beaver'
-import { BUILDINGS, DECOR, HOMES, type BuildingKind, type DecorKind } from './catalog'
+import { BUILDINGS, HOMES, type BuildingKind, type DecorKind } from './catalog'
 import type { Amounts } from './goods'
-import { FIRST_BUILD_ROW, sameTile, tileIndex, type Tile } from './map'
+import { decorPrice } from './walls'
+import { FIRST_BUILD_ROW, sameTile, tileIndex, type Dir, type Tile } from './map'
 
 // Like all actions, these return the same state when the action is not possible.
 
@@ -26,10 +27,10 @@ export const limitOf = (state: BaseState, kind: BuildingKind): number => !belong
 
 const tripsFor = (level: number): number => BALANCE.tripsBase + level * BALANCE.tripsPerLevel
 
-export function placeBuilding(state: BaseState, kind: BuildingKind, at: Tile): BaseState {
+export function placeBuilding(state: BaseState, kind: BuildingKind, at: Tile, facing: Dir = 0): BaseState {
   const cost = BUILDINGS[kind].costs[0]!
   if (countOf(state, kind) >= limitOf(state, kind) || !canPay(state, cost) || !fits(state, kind, at)) return state
-  const building = { ...makeBuilding(state.nextId, kind, at, 0), site: { done: 0, trips: tripsFor(0) } }
+  const building = { ...makeBuilding(state.nextId, kind, at, 0), facing, site: { done: 0, trips: tripsFor(0) } }
   return { ...pay(state, cost), buildings: [...state.buildings, building], nextId: state.nextId + 1 }
 }
 
@@ -45,22 +46,27 @@ export function upgradeBuilding(state: BaseState, id: number): BaseState {
 }
 
 /** Moving is free, so the player can experiment with the layout. */
-export function moveBuilding(state: BaseState, id: number, to: Tile): BaseState {
+export function moveBuilding(state: BaseState, id: number, to: Tile, facing?: Dir): BaseState {
   const building = state.buildings.find((b) => b.id === id)
   if (!building || !fits(state, building.kind, to, building)) return state
   return {
     ...state,
     // Beavers on their way to the old place think again.
     beavers: state.beavers.map((b) => ({ ...b, path: [], task: null, work: 0 })),
-    buildings: state.buildings.map((b) => (b.id === id ? { ...b, x: to.x, y: to.y } : b)),
+    buildings: state.buildings.map((b) => (b.id === id ? { ...b, x: to.x, y: to.y, facing: facing ?? b.facing } : b)),
   }
 }
 
+/** A quarter turn, so its front looks the other way. */
+export const turnBuilding = (state: BaseState, id: number): BaseState =>
+  state.buildings.some((b) => b.id === id) ? { ...state, buildings: state.buildings.map((b) => (b.id === id ? { ...b, facing: ((b.facing + 1) % 4) as Dir } : b)) } : state
+
 export function placeDecor(state: BaseState, kind: DecorKind, tile: Tile): BaseState {
-  if (!isFree(state, tile) || !canPay(state, DECOR[kind])) return state
+  const cost = decorPrice(state, kind, tile)
+  if (!cost || !canPay(state, cost)) return state
   const decor = [...state.decor]
   decor[tileIndex(tile)] = kind
-  return { ...pay(state, DECOR[kind]), decor }
+  return { ...pay(state, cost), decor }
 }
 
 /** Clear a canal, decoration or tree from a tile. Buildings stay. */

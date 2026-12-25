@@ -5,6 +5,7 @@ import { goodModel } from '../models/nature'
 import { C } from '../models/palette'
 import { Vox } from '../models/voxel'
 import { isActive, type BaseState, type Building } from '../sim/base'
+import { lacking } from '../sim/factory'
 import { BARRIERS, BUILDINGS, type BuildingKind, type DecorKind } from '../sim/catalog'
 import { COLS, DIRS, neighbour, tileAt, tileIndex } from '../sim/map'
 import type { Particles } from './Particles'
@@ -36,6 +37,15 @@ const CHIMNEYS: Partial<Record<BuildingKind, ([number, number, number] | null)[]
   guild: [[16.5, 19, 4.5], [16.5, 20, 4.5], [16.5, 21, 4.5]],
   kitchen: [[14.5, 19, 4.5], [14.5, 19, 4.5], [14.5, 19, 4.5]],
   sawmill: [null, null, [16.5, 21, 4.5]],
+  smithy: [[4.5, 21, 4.5], [4.5, 21, 4.5], [4.5, 21, 4.5]],
+}
+
+/** A spot inside a building, after it was turned around its middle. */
+function turned(b: Building, x: number, z: number): { x: number; z: number } {
+  const half = BUILDINGS[b.kind].size / 2
+  let [dx, dz] = [x - half, z - half]
+  for (let i = 0; i < b.facing; i++) [dx, dz] = [-dz, dx]
+  return { x: b.x + half + dx, z: b.y + half + dz }
 }
 
 interface Shown {
@@ -89,30 +99,39 @@ export class Village {
       this.group.add(shown.group)
     }
     const { group, body, blade } = shown
-    group.position.set(b.x, 0, b.y)
+    const half = BUILDINGS[b.kind].size / 2
+    group.position.set(b.x + half, 0, b.y + half)
+    // Turn along the shortest way.
+    const goal = -b.facing * (Math.PI / 2)
+    const turn = Math.atan2(Math.sin(goal - group.rotation.y), Math.cos(goal - group.rotation.y))
+    group.rotation.y = calm() || Math.abs(turn) < 0.01 ? goal : group.rotation.y + turn * Math.min(1, seconds * 12)
+    const spot = (x: number, z: number) => turned(b, x, z)
     group.visible = this.hidden !== b.id
     shown.bounce = Math.max(0, shown.bounce - seconds * 2.6)
     const active = isActive(state, b)
-    const busy = active && (b.kind !== 'sawmill' || b.input > 0) && b.output < 3
+    const busy = active && !lacking(b).length && (b.kind !== 'dock' || (b.ships !== null && state.stock[b.ships] > 0)) && b.output < 3
     const hum = busy && !calm() && b.kind === 'sawmill' ? Math.sin(time * 26) * 0.004 : 0
     body.scale.y = 1 + Math.sin(shown.bounce * Math.PI) * 0.09 + hum
     if (blade) {
       blade.visible = b.level > 0
       if (busy) {
         blade.rotation.z = -time * 9
-        if (Math.random() < seconds * 7) this.particles.burst(b.x + 1.1, 0.6, b.y + 1.25, [C.pale, C.plank], 1, 1.1, 0.07)
+        if (Math.random() < seconds * 7) this.particles.burst(spot(1.1, 1.25).x, 0.6, spot(1.1, 1.25).z, [C.pale, C.plank], 1, 1.1, 0.07)
       }
     }
     if (b.site?.repair && Math.random() < seconds * 4) this.particles.smoke(b.x + 0.5 + Math.random(), 1, b.y + 1, 0x3a3532)
     const chimney = CHIMNEYS[b.kind]?.[b.level - 1]
-    const lit = b.kind === 'kitchen' ? state.kitchen.cooking !== null : true
+    const lit = b.kind === 'kitchen' ? state.kitchen.cooking !== null : b.kind !== 'smithy' || busy
     if (chimney && lit && group.visible && !b.site?.repair && Math.random() < seconds * (b.kind === 'kitchen' ? 5 : 1.6)) {
-      this.particles.smoke(b.x + chimney[0] * BLOCK, chimney[1] * BLOCK, b.y + chimney[2] * BLOCK)
+      const { x, z } = spot(chimney[0] * BLOCK, chimney[2] * BLOCK)
+      this.particles.smoke(x, chimney[1] * BLOCK, z)
     }
   }
 
   private make(b: Building, look: string, changed: boolean): Shown {
     const group = new Group()
+    group.rotation.y = -b.facing * (Math.PI / 2)
+    const half = BUILDINGS[b.kind].size / 2
     const complete = buildingShape(b.kind, Math.max(1, b.level))
     let shape = complete
     if (b.level === 0 && b.site) {
@@ -137,6 +156,8 @@ export class Village {
       blade.position.set(0.95, 0.5, 1.25)
       group.add(blade)
     }
+    // The group turns around the middle of the building.
+    for (const part of group.children) part.position.add({ x: -half, y: 0, z: -half })
     return { group, look, body, blade, bounce: changed ? 1 : 0.8 }
   }
 

@@ -10,6 +10,7 @@ export type FoxParts = Record<'body' | 'head' | 'tail' | 'legs' | 'legsBack', Pa
 export function raiderParts(place: PlaceId, chief: boolean, kind: RaiderKind = 'thief'): FoxParts {
   if (kind === 'boar') return boarParts()
   if (kind === 'badger') return badgerParts()
+  if (kind === 'ram') return ramParts()
   return place === 'cave' ? crawlerParts(chief) : foxParts(chief, place === 'snow')
 }
 
@@ -66,6 +67,15 @@ function badgerParts(): FoxParts {
   const head = new Vox().box(-2, 0, 0, 5, 4, 5, C.cream).box(-1, 0, 5, 3, 2, 3, C.cream).box(0, 1, 8, 1, 1, 1, C.dark, 0).box(-2, 1, 1, 1, 3, 5, dark).box(2, 1, 1, 1, 3, 5, dark)
   head.set(-2, 2, 5, C.glow, 0).set(2, 2, 5, C.glow, 0).box(-3, 3, 0, 1, 2, 2, dark).box(3, 3, 0, 1, 2, 2, dark)
   return walker(body, head, new Vox().box(-1, 0, -4, 3, 2, 4, 0xb9bbbc), dark, [0, 4, 6], 2)
+}
+
+/** Woolly, with great curled horns for breaking walls. */
+function ramParts(): FoxParts {
+  const [wool, dark, horn] = [0xb7ab95, 0x3a302a, 0xc99a5c]
+  const body = new Vox().blob(0.5, 8, 0, 5, 4.6, 7, [wool, 0xc9bea8, 0xa3977f], 0.12)
+  const head = new Vox().box(-2, 0, 0, 5, 6, 5, dark).box(-1, 0, 5, 3, 3, 2, dark).box(-2, 5, 0, 5, 2, 4, wool).box(-2, 3, 5, 1, 1, 1, C.glow, 0).box(2, 3, 5, 1, 1, 1, C.glow, 0)
+  for (const x of [-5, 3]) head.box(x, 5, 0, 3, 3, 3, horn, 0.1).box(x, 3, -3, 3, 5, 3, horn, 0.1).box(x, 0, -2, 3, 3, 3, horn, 0.1).box(x, -1, 1, 3, 3, 4, horn, 0.1)
+  return walker(body, head, new Vox().box(-1, 0, -2, 3, 3, 2, wool), dark, [0, 7, 6], 2)
 }
 
 function walker(body: Vox, head: Vox, tail: Vox, leg: number, neck: [number, number, number], wide: number): FoxParts {

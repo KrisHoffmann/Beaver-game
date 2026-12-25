@@ -2,19 +2,20 @@ import { BALANCE } from '../sim/balance'
 import { canPay, canRaiseDam, damCost, otterHere, storageCap, type BaseState } from '../sim/base'
 import { broken, countOf, limitOf, upgradeCost } from '../sim/build'
 import { BUILDINGS, type BuildingKind } from '../sim/catalog'
-import { hasKitchen } from '../sim/kitchen'
+import { isHungry } from '../sim/hunger'
+import { hasKitchen, heartCost } from '../sim/kitchen'
 import { LANDS } from '../sim/lands'
 import { COLS, DIRS, neighbour, sameTile, tileAt, tileIndex } from '../sim/map'
 import { foxesKnow } from '../sim/raid'
 import { FINDS, all, foundCost, here, type Outpost, type Realm } from '../sim/realm'
 import { lastStand } from '../sim/refuge'
-import { missing } from '../sim/status'
+import { RECIPES, missing } from '../sim/status'
 import type { Mode } from '../game/mode'
 import { esc } from './bits'
 import { byTouch } from './guide'
 import type { Social } from './colony'
 import { dugOut, hasWalls } from './lessons'
-import { BUILDING_WORDS, DECOR_WORDS, PLACE_WORDS } from './words'
+import { BUILDING_WORDS, DECOR_WORDS, GOOD_NAMES, PLACE_WORDS } from './words'
 
 export interface Hint {
   who: 'beaver-helper-1-1' | 'otter' | 'walrus'
@@ -39,10 +40,11 @@ export function hintFor(realm: Realm, mode: Mode, { visiting, online }: Social):
     case 'dig': return digging(state) ?? beaver(`Drag from one building to the next. ${byTouch() ? 'Use two fingers to look around.' : 'Use the arrow keys or the right mouse button to look around.'}`)
     case 'clear': return beaver('Drag over canals and decoration to clear them. Tap a tree to remove it for good.')
     case 'mine': return beaver(cutOff(state) ? 'We can’t reach that rock yet. Mark a way there from the open floor.' : 'Drag over rock to mark it, starting at the open floor. Miners and helpers dig it away.')
-    case 'place': return beaver('Drag it to a good spot. Machines need green, watered land.')
+    case 'place': return beaver(`${byTouch() ? 'Drag it to a good spot.' : 'Click to build. R turns it, and Shift lets you build more.'} Machines need green, watered land.`)
     case 'decor': return beaver(`${DECOR_WORDS[mode.decor].name}: tap or drag. ${DECOR_WORDS[mode.decor].about}`)
   }
   const raiders = PLACE_WORDS[state.place].raiders
+  if (state.raid?.day) return beaver('Thieves in broad daylight! Guards and watchtowers must stop them while we work.')
   if (state.raid) {
     const { foxes, waiting } = state.raid
     if (foxes.some((f) => f.phase === 'steal')) return beaver('They’re in the barn!')
@@ -66,6 +68,7 @@ export function hintFor(realm: Realm, mode: Mode, { visiting, online }: Social):
   const wreck = broken(state)[0]
   if (wreck) return { ...beaver(`Our ${BUILDING_WORDS[wreck.kind].name.toLowerCase()} is broken! Tap it to repair it.`), press: [`repair:${wreck.id}`, 'repair:all'], marks: { [wreck.id]: 'Repair me' } }
   if (state.place !== 'valley') return outpostHint(state, beaver)
+  if (state.rubble.length) return { ...beaver('Raiders broke our walls! Press Walls to put them back.'), press: ['rebuild'] }
   if (state.buildings.some((b) => b.site?.repair)) return beaver('Helpers and builders are repairing the damage.')
   const first = (step: number, hint: Hint, press: string[] = [], marks: Record<number, string> = {}): Hint => ({ ...hint, step, press, marks })
   const place = (kind: BuildingKind) => (affordable(kind) ? ['open:build', `place:${kind}`] : [])
@@ -93,6 +96,7 @@ export function hintFor(realm: Realm, mode: Mode, { visiting, online }: Social):
   const full = fullBarn(state)
   if (full) return full
   const { kitchen, stock, hearts } = state
+  if (state.beavers.filter(isHungry).length > 2) return beaver('We’re hungry, and that makes us slow! We eat fish, berries and clams. Plant berry gardens and bring it all to the barn.')
   if (kitchen.ready) return beaver('Something smells good! Tap the kitchen.')
   if (otterHere(state) && hearts.otter === 0) {
     if (stock.pie > 0) return otter('Is that a fish pie? For me? Tap me!')
@@ -105,12 +109,14 @@ export function hintFor(realm: Realm, mode: Mode, { visiting, online }: Social):
     return otter(`A fish pie needs ${BALANCE.recipes.pie.needs.fish} fish and ${BALANCE.recipes.pie.needs.berry} berries.`)
   }
   if (!realm.places.cave && canPay(state, foundCost('cave'))) return beaver('I found a cave! Tap World to start an outpost there.')
-  if (stock.stew > 0 && hearts.walrus < BALANCE.maxHearts) return beaver('Clam stew! Visit Wally in the snow and share it.')
+  if (hearts.walrus < BALANCE.maxHearts && canPay(state, heartCost(state, 'walrus'))) return beaver('Clam stew! Visit Wally in the snow and share it.')
   const rare = (['iron', 'gold', 'crystal'] as const).find((g) => (cost?.[g] ?? 0) > stock[g])
   if (rare && realm.places.cave) return { ...beaver(`The next dam level needs ${cost![rare]} ${rare}, and we have ${stock[rare]}. Send it home from the cave: tap World.`), press: ['open:world', 'go:cave', 'open:link:cave'] }
+  const made = (['workshop', 'smithy', 'wheelwright'] as const).find((kind) => !has(kind) && limitOf(state, kind) > 0)
+  if (made) return { ...later(made, `The next dam needs ${GOOD_NAMES[RECIPES[made].makes[0]!].toLowerCase()}. Build a ${BUILDING_WORDS[made].name.toLowerCase()}, and a loading dock to bring it goods from the barn.`, `Save up for a ${BUILDING_WORDS[made].name.toLowerCase()}: the next dam needs what it makes.`), press: ['open:build', `place:${made}`] }
   if (!has('guild')) return later('guild', 'We could build a guild hall and train whole guilds.', 'A guild hall would teach whole guilds at once. It needs planks and stone.')
   if (realm.places.cave?.link && !realm.places.snow && canPay(state, foundCost('snow'))) return beaver('Ready for the snow? Yaks and polar bears live there. Tap World.')
-  if (stock.jam > 0 && hearts.village < BALANCE.maxHearts) return beaver('Berry jam! Share it with the village: tap Village.')
+  if (hearts.village < BALANCE.maxHearts && canPay(state, heartCost(state, 'village'))) return beaver('Berry jam! Share it with the village: tap Village.')
   if (countOf(state, 'lodge') === 1) return beaver('There is room for a second lodge now.')
   if (family && canPay(state, family) && !lodge.site) return beaver('Our lodge can grow again!')
   return beaver(cost ? 'Lovely work. Keep the goods floating!' : 'What a valley! Make it as pretty as you like.')
