@@ -51,7 +51,7 @@ export function practise(beaver: Beaver, trade: Trade, amount: number): void {
   beaver.practice[trade] = (beaver.practice[trade] ?? 0) + amount
 }
 
-const members = (state: BaseState, job: Job) => state.beavers.filter((b) => b.grown && b.job === job)
+const members = (state: BaseState, job: Job) => state.beavers.filter((b) => b.grown && !b.guest && b.job === job)
 
 /** Move one animal into a guild (from the helpers) or out of it. Picks who fits best. */
 export function staffGuild(state: BaseState, trade: Trade, change: 1 | -1): BaseState {

@@ -91,7 +91,13 @@ export const BALANCE = {
   },
   outpost: {
     /** Seconds of play between raids on an outpost. These come by themselves. */
-    threatSeconds: 900,
+    threatSeconds: 3600,
+    /** The alarm sounds this long before they arrive. */
+    warnSeconds: 300,
+    /** Extra reward for calling them while the alarm is still far off. */
+    earlyBonus: 0.25,
+    /** Animals that can flee to the valley before the last night. */
+    evacuees: 3,
     /** Warning time after a long absence. */
     graceSeconds: 180,
     /** Nights that may be lost in a row before the outpost falls. */
@@ -114,6 +120,8 @@ export const BALANCE = {
     perBuild: 4,
     perHit: 2,
   },
+  /** Gifts between members of a colony. The server checks the same amounts. */
+  parcel: { most: 20, rare: { iron: 10, gold: 5, crystal: 3 }, guardCost: { plank: 15, stone: 15 }, guardNights: 3, guests: 3, remember: 100 },
   guild: { most: 6, perLevel: 0.08, levelsPerHall: 2 },
   guard: { damage: 2, damagePerTier: 1.2, seconds: 0.8, reach: 1.5, speed: 1.35, bruises: 5, bruisesPerTier: 2, dizzySeconds: 7 },
   tower: { damage: [2, 3.5, 6, 11], range: [4.5, 5.5, 6.5, 7.5], seconds: 1.2, flightSeconds: 0.35 },

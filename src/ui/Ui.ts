@@ -9,7 +9,8 @@ import { isMuted, sfx, toggleMute } from '../sfx'
 import type { Mode } from '../game/mode'
 import type { Hint } from './hint'
 import { develop, pic, sign } from './pics'
-import { price } from './bits'
+import { esc, price } from './bits'
+import type { Social } from './colony'
 import { sheetHtml, type Sheet } from './sheets'
 import { BUILDING_WORDS, DECOR_WORDS, GOOD_NAMES, PLACE_WORDS } from './words'
 import './style.css'
@@ -55,6 +56,15 @@ export class Ui {
     this.root.addEventListener('pointercancel', () => (this.pressed = null))
     // Keyboard presses arrive as clicks without a pointer.
     this.root.addEventListener('click', (e) => e.detail === 0 && this.act(actionOf(e.target), e.target))
+    // The go key of a phone keyboard presses the first button after the field.
+    this.root.addEventListener('keydown', (e) => {
+      if (e.key !== 'Enter' || !(e.target instanceof HTMLInputElement)) return
+      const steps = [...this.part('content').querySelectorAll('input, .btn.go')]
+      const next = steps[steps.indexOf(e.target) + 1]
+      if (next instanceof HTMLInputElement) return next.focus()
+      e.target.blur()
+      this.act(actionOf(next ?? null), next ?? null)
+    })
     window.addEventListener('keydown', (e) => e.key === 'Escape' && (this.isOpen ? this.close() : this.onAction('mode:look')))
   }
 
@@ -63,7 +73,10 @@ export class Ui {
   }
 
   open(sheet: Sheet, message = ''): void {
-    if (this.sheet !== sheet) this.part('sheet').scrollTop = 0
+    if (this.sheet !== sheet) {
+      this.part('sheet').scrollTop = 0
+      this.onAction('opened')
+    }
     this.sheet = sheet
     this.message = message
     this.part('sheet').inert = false
@@ -83,7 +96,7 @@ export class Ui {
     this.root.classList.remove('open')
   }
 
-  update(realm: Realm, mode: Mode, hint: Hint): void {
+  update(realm: Realm, mode: Mode, hint: Hint, social: Social): void {
     const state = here(realm)
     // Dishes are shown in the barn and the kitchen, and other goods once there are any.
     const known = GOODS.filter((g) => !DISHES.includes(g as Dish) && (BASICS.includes(g) || state.stock[g] > 0))
@@ -97,11 +110,12 @@ export class Ui {
     }
     this.set('say', `${pic(hint.who)}<p>${hint.text}</p>`)
     this.set('mute', sign(isMuted() ? 'mute' : 'sound', isMuted() ? 'Turn sound on' : 'Turn sound off'))
-    this.set('side', sideButtons(realm, state))
-    this.set('bar', bar(state, mode))
+    this.set('side', social.visiting ? '' : sideButtons(realm, state, social))
+    this.root.classList.toggle('visiting', Boolean(social.visiting))
+    this.set('bar', social.visiting ? guestBar(realm, social.visiting) : bar(state, mode))
 
     if (!this.sheet) return
-    this.set('content', sheetHtml(this.sheet, realm, this.message))
+    this.set('content', sheetHtml(this.sheet, realm, this.message, social))
     const progress = this.root.querySelector<HTMLElement>('[data-cooking]')
     const { cooking, secondsLeft } = state.kitchen
     if (progress && cooking) progress.style.width = `${100 - (secondsLeft / BALANCE.recipes[cooking].seconds) * 100}%`
@@ -126,8 +140,23 @@ export class Ui {
   private set(name: string, html: string): void {
     if (this.shown.get(name) === html) return
     this.shown.set(name, html)
+    const typed = name === 'content' ? this.values() : {}
+    const focus = document.activeElement instanceof HTMLInputElement ? document.activeElement.name : ''
     this.part(name).innerHTML = html
+    // Fresh content must not wipe what somebody is typing.
+    for (const input of name === 'content' ? this.inputs() : []) {
+      if (typed[input.name]) input.value = typed[input.name]!
+      if (input.name === focus) input.focus()
+    }
     develop(this.part(name))
+  }
+
+  private inputs(): HTMLInputElement[] {
+    return [...this.part('content').querySelectorAll('input')]
+  }
+  /** Everything that is filled in on the open sheet. */
+  values(): Record<string, string> {
+    return Object.fromEntries(this.inputs().map((i) => [i.name, i.value.trim()]))
   }
 
   private pop(element: Element | null): void {
@@ -141,15 +170,23 @@ export class Ui {
 }
 
 /** Below the map: the other places, the night, and cards that wait for a choice. */
-function sideButtons(realm: Realm, state: BaseState): string {
+function sideButtons(realm: Realm, state: BaseState, { online }: Social): string {
   const alarm = all(realm).some((p) => p.raid && p !== state)
   const travel = realm.places.valley.damLevel > 1 ? `<button class="night world ${alarm ? 'on' : ''}" data-act="open:world">${sign('world')} ${alarm ? 'Raid!' : 'World'}</button>` : ''
   const cards = state.shared.offer ? `<button class="night cards" data-act="open:charms">${sign('card')} Charm</button>` : ''
-  if (!foxesKnow(state)) return travel + cards
+  const friends = `<button class="night friends ${online.parcels.length ? 'news' : ''}" data-act="open:colony">${sign('friends')} ${online.parcels.length ? 'Parcel!' : 'Colony'}</button>`
+  if (!foxesKnow(state)) return travel + friends + cards
   const night = state.raid
     ? `<div class="night on" role="status">${pic(PLACE_WORDS[state.place].raider)} ${state.raid.foxes.length + state.raid.waiting} left</div>`
     : `<button class="night" data-act="open:night">${sign('moon')} Night ${state.nights + 1}</button>`
-  return night + travel + cards
+  return night + travel + friends + cards
+}
+
+/** While visiting: where to look, and the way home. */
+function guestBar(realm: Realm, { id, name }: { id: string; name: string }): string {
+  const places = all(realm)
+  const tabs = places.length > 1 ? `<div class="row">${places.map((p) => `<button class="btn ${p.place === realm.at ? 'go' : 'plain'}" data-act="go:${p.place}">${PLACE_WORDS[p.place].name}</button>`).join('')}</div>` : ''
+  return `<div class="placing guest"><div><b>${esc(name)}’s village</b>${tabs}<div class="row"><button class="btn plain" data-act="open:send:${id}">Send something</button><button class="btn go" data-act="net:home">Go home</button></div></div></div>`
 }
 
 /** The bottom bar: tools, or the choices for what is being placed. */

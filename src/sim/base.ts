@@ -80,6 +80,8 @@ export interface BaseState {
   threat: number | null
   /** For outposts: lost nights it can still take. */
   hold: number
+  /** For outposts: homes of the animals that fled to the valley, one entry each. */
+  away: number[]
   damLevel: number
   stock: Record<Good, number>
   hearts: Record<Friend, number>
@@ -118,6 +120,7 @@ export function newBase(now: number, seed = 1): BaseState {
     flow: {},
     threat: null,
     hold: BALANCE.outpost.hold,
+    away: [],
     damLevel: 1,
     stock: { ...emptyStock(), ...BALANCE.startStock },
     hearts: { village: 0, otter: 0, walrus: 0 },

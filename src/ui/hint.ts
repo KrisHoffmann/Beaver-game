@@ -7,8 +7,11 @@ import { LANDS } from '../sim/lands'
 import { COLS, DIRS, neighbour, sameTile, tileAt, tileIndex } from '../sim/map'
 import { foxesKnow } from '../sim/raid'
 import { all, foundCost, here, type Realm } from '../sim/realm'
+import { lastStand } from '../sim/refuge'
 import { missing } from '../sim/status'
 import type { Mode } from '../game/mode'
+import { esc } from './bits'
+import type { Social } from './colony'
 import { DECOR_WORDS, PLACE_WORDS } from './words'
 
 export interface Hint {
@@ -17,10 +20,11 @@ export interface Hint {
 }
 
 /** One line of guidance for whatever the player can best do next. */
-export function hintFor(realm: Realm, mode: Mode): Hint {
+export function hintFor(realm: Realm, mode: Mode, { visiting, online }: Social): Hint {
   const state = here(realm)
   const beaver = (text: string): Hint => ({ who: 'beaver-helper-1-1', text })
   const otter = (text: string): Hint => ({ who: 'otter', text })
+  if (visiting) return beaver(`Welcome to ${esc(visiting.name)}’s ${PLACE_WORDS[state.place].name.toLowerCase()}! Have a look around.`)
   switch (mode.kind) {
     case 'dig': return beaver('Drag from one building to the next. Use two fingers to look around.')
     case 'clear': return beaver('Drag over canals and decoration to clear them. Tap a tree to remove it for good.')
@@ -36,6 +40,11 @@ export function hintFor(realm: Realm, mode: Mode): Hint {
   }
   const attacked = all(realm).find((p) => p.raid)
   if (attacked) return beaver(`${PLACE_WORDS[attacked.place].raiders} attack the ${PLACE_WORDS[attacked.place].name.toLowerCase()}! Tap World to help.`)
+  const threatened = all(realm).find((p) => p.threat !== null && p.threat <= BALANCE.outpost.warnSeconds)
+  if (threatened) return beaver(`${PLACE_WORDS[threatened.place].raiders} reach the ${PLACE_WORDS[threatened.place].name.toLowerCase()} in ${Math.ceil(threatened.threat! / 60)} min. Is everything ready?`)
+  const last = all(realm).find(lastStand)
+  if (last) return beaver(`The ${PLACE_WORDS[last.place].name.toLowerCase()} is about to fall! Tap World and choose who we save.`)
+  if (online.parcels.length) return beaver('A parcel from a friend! Tap Colony to open it.')
   if (state.shared.offer) return beaver('We beat a chief! Tap Charm and choose a card.')
   if (state.leaks.length > 0) return beaver('A leak in the dam! Helpers and builders fix it.')
   const has = (kind: BuildingKind) => countOf(state, kind) > 0

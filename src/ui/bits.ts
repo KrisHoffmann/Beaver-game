@@ -4,6 +4,10 @@ import { FAVOURITE, GOODS, type Amounts, type Friend } from '../sim/goods'
 import { pic } from './pics'
 import { GOOD_NAMES } from './words'
 
+/** Text that somebody typed must never become part of the page. */
+export const esc = (text: string): string => text.replace(/[&<>"']/g, (c) => `&#${c.charCodeAt(0)};`)
+export const field = (name: string, label: string, fill: string, most: number, value = ''): string =>
+  `<label class="field"><span>${label}</span><input name="${name}" type="${name === 'password' || name === 'email' ? name : 'text'}" autocomplete="${fill}" maxlength="${most}" value="${esc(value)}" autocapitalize="${name === 'name' || name === 'colony' ? 'words' : 'off'}" spellcheck="false" enterkeyhint="go"></label>`
 /** Small pieces that all sheets are made of. */
 export const price = (state: BaseState, cost: Amounts): string =>
   GOODS.filter((good) => cost[good])

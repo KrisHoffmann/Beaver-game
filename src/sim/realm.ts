@@ -3,6 +3,7 @@ import { BALANCE } from './balance'
 import { canPay, makeBuilding, newBase, pay, storageCap, type BaseState, type Link } from './base'
 import { growFamily, nameOf } from './beaver'
 import { emptyStock, type Amounts, type Good } from './goods'
+import { settle } from './refuge'
 import { LANDS, PLACES, type PlaceId } from './lands'
 
 /** All places together. The valley always exists; outposts come and go. */
@@ -14,9 +15,11 @@ export interface Realm {
   carriedAt: number
   /** An outpost that was just lost, until the player has read it. */
   fallen: PlaceId | null
+  /** Parcels that were unpacked, so none counts twice. */
+  received: number[]
 }
 
-export const newRealm = (now: number, seed = 1): Realm => ({ at: 'valley', places: { valley: newBase(now, seed) }, carriedAt: now, fallen: null })
+export const newRealm = (now: number, seed = 1): Realm => ({ at: 'valley', places: { valley: newBase(now, seed) }, carriedAt: now, fallen: null, received: [] })
 export const here = (realm: Realm): BaseState => realm.places[realm.at] ?? realm.places.valley
 export const all = (realm: Realm): BaseState[] => PLACES.flatMap((p) => realm.places[p] ?? [])
 
@@ -48,6 +51,7 @@ export function advanceRealm(realm: Realm, now: number): Realm {
       const places = { ...next.places }
       delete places[place.place as Outpost]
       next = { ...next, places, at: next.at === place.place ? 'valley' : next.at, fallen: place.place }
+      next = settle(next)
     }
   }
   const gap = now - next.carriedAt

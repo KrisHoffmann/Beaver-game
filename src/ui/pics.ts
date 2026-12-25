@@ -98,6 +98,7 @@ export function develop(root: ParentNode): void {
 }
 
 const PIXELS = {
+  friends: ['.X...X.', 'XXX.XXX', '.X...X.', 'XXX.XXX', 'XXX.XXX', 'XXX.XXX', '.......'],
   world: ['.XXXXX.', 'X..X..X', 'X..X..X', 'XXXXXXX', 'X..X..X', 'X..X..X', '.XXXXX.'],
   plus: ['.......', '...X...', '...X...', '.XXXXX.', '...X...', '...X...', '.......'],
   minus: ['.......', '.......', '.......', '.XXXXX.', '.......', '.......', '.......'],

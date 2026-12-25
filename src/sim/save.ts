@@ -6,6 +6,7 @@ import { BUILDINGS, BUILDING_KINDS, DECOR_KINDS, FAMILY, HOMES, type BuildingKin
 import { DISHES, FRIENDS, GOODS, RAW_GOODS, type RawGood } from './goods'
 import { COLS, DAM_LEFT, DAM_RIGHT, DAM_ROW, FIRST_BUILD_ROW, ROWS, isLand, tileAt, type Dir } from './map'
 import { LANDS, PLACES, type PlaceId } from './lands'
+import { plainName } from './parcels'
 import { goTo, newRealm, type Realm } from './realm'
 import { TRADES, newShared, type Shared } from './village'
 
@@ -40,7 +41,10 @@ function readRealm(saved: Record<string, unknown>, now: number): Realm | null {
   const common = shared(places.valley.shared)
   const valley = read(places.valley, now, 'valley', common)
   if (!valley) return null
-  const realm: Realm = { ...newRealm(now), places: { valley }, carriedAt: number(saved.carriedAt, 0, now, now) }
+  const realm: Realm = {
+    ...newRealm(now), places: { valley }, received: list(saved.received).filter((id) => typeof id === 'number').slice(-BALANCE.parcel.remember),
+    carriedAt: number(saved.carriedAt, 0, now, now),
+  }
   for (const place of PLACES) {
     const outpost = place !== 'valley' && isRecord(places[place]) ? read(places[place], now, place, common) : null
     if (outpost) realm.places[place] = { ...outpost, hearts: valley.hearts }
@@ -95,6 +99,7 @@ function read(saved: Record<string, unknown>, now: number, place: PlaceId, commo
     flow: outpost ? Object.fromEntries(GOODS.flatMap((g) => (flow[g] === 'home' || flow[g] === 'out' ? [[g, flow[g]]] : []))) : {},
     threat: outpost ? number(saved.threat, 1, BALANCE.outpost.threatSeconds, BALANCE.outpost.graceSeconds) : null,
     hold: outpost ? whole(saved.hold, 1, BALANCE.outpost.hold, BALANCE.outpost.hold) : BALANCE.outpost.hold,
+    away: outpost ? list(saved.away).map((id) => whole(id, 0, 1e9, 0)).filter((id) => buildings.some((b) => b.id === id)).slice(0, BALANCE.outpost.evacuees) : [],
     damLevel: whole(saved.damLevel, 1, 3, 1),
     stock: amounts(GOODS, saved.stock, MAX_STOCK),
     hearts: amounts(FRIENDS, saved.hearts, BALANCE.maxHearts),
@@ -162,9 +167,21 @@ function beaver(value: unknown): Beaver | null {
     name: typeof value.name === 'string' ? value.name.replace(/[^\p{L} '-]/gu, '').slice(0, 16) || base.name : base.name,
     species: SPECIES.find((k) => k === value.species) ?? 'beaver',
     practice: Object.fromEntries(TRADES.flatMap((t) => { const n = whole(isRecord(value.practice) ? value.practice[t] : 0, 0, 1e9, 0); return n ? [[t, n]] : [] })),
+    ...company(value),
     grown: value.grown !== false,
     job: JOBS.find((j) => j === value.job) ?? 'helper',
     carry: good && count > 0 ? { good, count } : null,
+  }
+}
+
+/** Guests and refugees remember where they came from. */
+function company(value: Record<string, unknown>): Partial<Beaver> {
+  const { guest, from } = value
+  const place = isRecord(from) ? PLACES.find((p) => p === from.place) : undefined
+  return {
+    tier: whole(value.tier, 1, 3, 1) as 1 | 2 | 3,
+    ...(isRecord(guest) ? { guest: { from: plainName(guest.from) || 'A friend', nights: whole(guest.nights, 1, BALANCE.parcel.guardNights, 1) } } : {}),
+    ...(place && isRecord(from) ? { from: { place, home: whole(from.home, 1, 1e9, 1) } } : {}),
   }
 }
 

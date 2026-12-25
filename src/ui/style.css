@@ -35,6 +35,14 @@ img { display: block; pointer-events: none; object-fit: contain; }
 .charm img { width: 74px; height: 74px; } .charm b { font-size: 16px; } .charm span { font-size: 14px; } .charm small { margin-top: auto; font-size: 13px; color: var(--soft); } .charm i { font-style: normal; font-size: 13px; text-transform: capitalize; }
 @keyframes deal { from { opacity: 0; transform: translateY(30px) rotate(-4deg); } }
 
+/* Colony */
+.night.friends { background: #7a5427; box-shadow: inset 0 2px 0 #b58a57, 0 3px 0 rgb(20 14 8 / .45); } .night.friends.news { background: var(--gold); color: var(--ink); animation: ready 1.2s ease-in-out infinite; }
+.field { display: grid; gap: 3px; margin-top: 10px; font-size: 15px; } .field input { width: 100%; min-height: 46px; padding: 6px 10px; font: inherit; font-size: 18px; color: var(--ink); background: #fffaf0; border: 2px solid var(--ink); border-radius: 3px; -webkit-user-select: text; user-select: text; touch-action: manipulation; }
+.field input:focus-visible { outline: 3px solid var(--lake); } .code { color: var(--ink); font-size: 19px; letter-spacing: .08em; -webkit-user-select: text; user-select: text; } .wish.bad { background: #edc1b0; border-color: #a8321c; -webkit-user-select: text; user-select: text; }
+.wish.note { position: sticky; top: -6px; z-index: 1; margin-right: 50px; }
+.card.form { align-items: end; } .card .two { grid-template-columns: 1fr 1fr; gap: 6px; } .card .wide { gap: 6px; }
+.guest .row { margin-top: 8px; } .guest .btn { padding: 6px 8px; } .visiting .stock { display: none; }
+
 /* Timber frames with stepped corners, like the blocks of the world */
 .pill, .square, .say p, nav, .placing, .map, .btn, .sheet, .card, .tile, .tag b, .shelf div {
   border-radius: 3px; border: 2px solid var(--ink);

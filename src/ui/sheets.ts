@@ -3,18 +3,21 @@ import { canPay, damCost, isActive, otterHere, storageCap, type BaseState, type 
 import { belongs, countOf, limitOf, upgradeCost } from '../sim/build'
 import { BUILDINGS, BUILDING_KINDS, DECOR, DECOR_KINDS, HOMES } from '../sim/catalog'
 import { DISHES, FAVOURITE, GOODS, type Dish } from '../sim/goods'
-import { chiefComes, packSize, rewardFor } from '../sim/raid'
+import { lastStand } from '../sim/refuge'
+import { chiefComes, isEarly, packSize, rewardFor } from '../sim/raid'
 import { here, type Outpost, type Realm } from '../sim/realm'
 import { RECIPES, missing } from '../sim/status'
 import { button, card, gift, head, list, price, title } from './bits'
 import { animal, charms, guild, member, village } from './guilds'
+import { account, colony, forget, leave, login, parcels, send, type Social } from './colony'
 import { pic, sign } from './pics'
+import { refuge } from './refuge'
 import { fallen, link, world } from './places'
 import { BUILDING_WORDS, DECOR_WORDS, GOOD_NAMES, LODGE_NEXT, PLACE_WORDS } from './words'
 
-export type Sheet = 'build' | 'dam' | 'village' | 'otter' | 'menu' | 'hello' | 'welcome' | 'night' | 'dawn' | 'walrus' | 'charms' | 'world' | 'fallen' | `link:${string}` | `guild:${string}` | `building:${number}` | `beaver:${number}`
+export type Sheet = 'build' | 'dam' | 'village' | 'otter' | 'menu' | 'hello' | 'welcome' | 'night' | 'dawn' | 'walrus' | 'charms' | 'world' | 'fallen' | 'colony' | 'login' | 'account' | 'parcels' | 'leave' | 'forget' | `send:${string}` | `refuge:${string}` | `link:${string}` | `guild:${string}` | `building:${number}` | `beaver:${number}`
 
-export function sheetHtml(sheet: Sheet, realm: Realm, message: string): string {
+export function sheetHtml(sheet: Sheet, realm: Realm, message: string, social: Social): string {
   const state = here(realm)
   const [name, id = ''] = sheet.split(':')
   switch (name) {
@@ -28,6 +31,14 @@ export function sheetHtml(sheet: Sheet, realm: Realm, message: string): string {
     case 'world': return world(realm)
     case 'link': return link(realm, id as Outpost)
     case 'fallen': return fallen(realm)
+    case 'refuge': return refuge(realm, id as Outpost, Boolean(social.online.colony))
+    case 'colony': return colony(social)
+    case 'send': return send(social, id)
+    case 'parcels': return parcels(social)
+    case 'account': return account(social)
+    case 'login': return login(social)
+    case 'leave': return leave(social)
+    case 'forget': return forget(social)
     case 'otter': return head('otter', 'Olive', 'Fisher of the lake. Every heart makes the canals flow faster.') + gift(state, 'otter')
     case 'walrus': return head('walrus', 'Wally', 'Clam diver, and he knows all about wolves. Every heart makes guards and watchtowers stronger, everywhere. The kitchen in the valley makes his clam stew.') + gift(realm.places.valley, 'walrus')
     case 'building': {
@@ -39,7 +50,7 @@ export function sheetHtml(sheet: Sheet, realm: Realm, message: string): string {
       return found ? animal(found) : ''
     }
     case 'menu':
-      return title('Start over?', 'This erases your village on this device.') +
+      return title('Start over?', social.online.name ? 'This erases your village, here and online.' : 'This erases your village on this device.') +
         `<div class="row">${button('close', 'Keep playing')}${button('reset', 'Start a new game', true, 'danger')}</div>`
     case 'hello':
       return head('otter', 'Hi! I’m Olive.', '“Your lake is finally deep enough for an otter. May I stay? I’ll catch fish for everyone, and all I dream of is a warm fish pie.”') +
@@ -130,10 +141,10 @@ function night(state: BaseState): string {
   const words = PLACE_WORDS[state.place]
   const raiders = words.raiders.toLowerCase()
   const home = state.place === 'valley'
-  return head(words.raider, `Night ${state.nights + 1}`, `${words.raiders} come for your barn. Chase most of them off to win. ${home ? 'If you lose, they damage a building, but your home never falls.' : `This outpost falls after ${state.hold} more lost ${state.hold === 1 ? 'night' : 'nights'} in a row. They come by themselves too.`}`) +
+  return head(words.raider, `Night ${state.nights + 1}`, `${words.raiders} come for your barn. Chase most of them off to win. ${home ? 'If you lose, they damage a building, but your home never falls.' : `This outpost falls after ${state.hold} more lost ${state.hold === 1 ? 'night' : 'nights'} in a row. They come by themselves too, every hour of play.`}`) +
     (chiefComes(state.nights) ? card(words.chief, `${count} ${raiders}, led by their chief`, 'The chief is strong. Beat it, and you may choose a village charm.') : card(words.raider, `${count} ${raiders}`, 'They take the easiest way to the barn.')) +
     card('beaver-guard-1-1', `${guards} ${guards === 1 ? 'guard' : 'guards'}, ${towers} ${towers === 1 ? 'watchtower' : 'watchtowers'}`, guards + towers ? 'Walls buy them time. Canals slow raiders down.' : 'Nobody keeps watch yet! Give a beaver the guard job or build a watchtower.') +
-    `<div class="row"><span>Reward</span>${list(rewardFor(state), 'ok')}</div>
+    `<div class="row"><span>${isEarly(state) ? `Reward, +${BALANCE.outpost.earlyBonus * 100}% for calling them early` : 'Reward'}</span>${list(rewardFor(state), 'ok')}</div>
     <div class="row">${button('close', 'Not yet', true, 'plain')}${button('raid', 'Let night fall', !state.raid)}</div>`
 }
 
@@ -148,5 +159,5 @@ function dawn(state: BaseState): string {
     (report.damaged ? `<p class="wish">${report.damaged === 1 ? 'One building is' : `${report.damaged} buildings are`} damaged. Helpers and builders repair them.</p>` : '') +
     (!report.won && state.place !== 'valley' ? `<p class="wish"><b>This outpost falls after ${state.hold} more lost ${state.hold === 1 ? 'night' : 'nights'} in a row.</b></p>` : '') +
     (report.won ? '' : '<p class="wish">The same night comes again when you are ready. Try a watchtower or a wall where they came in.</p>') +
-    `<div class="row">${state.shared.offer ? button('open:charms', 'Choose a charm') : button('close', 'Good morning')}</div>`
+    `<div class="row">${state.shared.offer ? button('open:charms', 'Choose a charm') : !report.won && lastStand(state) ? button(`open:refuge:${state.place}`, 'Who do we save?') : button('close', 'Good morning')}</div>`
 }

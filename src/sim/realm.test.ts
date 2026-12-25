@@ -27,7 +27,7 @@ describe('outposts', () => {
     const start = realm()
     expect(foundLock(start, 'snow')).toBe('cave')
     const cave = found(start, 'cave', 0)
-    expect(cave.places.cave).toMatchObject({ place: 'cave', threat: 900 })
+    expect(cave.places.cave).toMatchObject({ place: 'cave', threat: 3600 })
     expect(cave.places.valley.stock.stone).toBe(360)
     expect(goTo(start, 'snow')).toBe(start)
     expect(goTo(cave, 'cave').at).toBe('cave')

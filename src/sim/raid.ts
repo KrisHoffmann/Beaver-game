@@ -45,6 +45,8 @@ export interface Raid {
   stolen: Amounts
   /** Bites taken so far, per barrier tile. */
   bites: Record<number, number>
+  /** The player called them before the alarm. */
+  early: boolean
   /** Per guard: seconds until the next blow, and bruises since the last rest. */
   guards: Record<number, { wait: number; bruises: number }>
 }
@@ -64,8 +66,8 @@ const R = BALANCE.raid
 /** Who raids each place, compared with the foxes of the valley. */
 export const RAIDERS: Record<PlaceId, { health: number; speed: number; extra: number; reward: Amounts; rewardPerNight: Amounts }> = {
   valley: { health: 1, speed: 1, extra: 0, reward: { plank: 6, stone: 8 }, rewardPerNight: { plank: 2, stone: 3 } },
-  cave: { health: 1.6, speed: 0.85, extra: 1, reward: { iron: 10, stone: 10 }, rewardPerNight: { iron: 3, stone: 3 } },
-  snow: { health: 2.4, speed: 1.15, extra: 1, reward: { gold: 10, herb: 10 }, rewardPerNight: { gold: 3, herb: 3 } },
+  cave: { health: 1.6, speed: 0.85, extra: 2, reward: { iron: 10, stone: 10 }, rewardPerNight: { iron: 3, stone: 3 } },
+  snow: { health: 2.4, speed: 1.15, extra: 2, reward: { gold: 10, herb: 10 }, rewardPerNight: { gold: 3, herb: 3 } },
 }
 
 /** The foxes find the village once the first family has settled. */
@@ -75,9 +77,11 @@ export const foxesKnow = (state: BaseState): boolean =>
 export const packSize = ({ nights, place }: Pick<BaseState, 'nights' | 'place'>): number =>
   Math.min(R.mostFoxes, R.foxes + RAIDERS[place].extra + nights * R.foxesPerNight)
 export const chiefComes = (nights: number): boolean => (nights + 1) % R.chiefEvery === 0
-export const rewardFor = (state: BaseState): Amounts => {
+/** Calling the raiders before the alarm earns more. */
+export const isEarly = (state: BaseState): boolean => state.threat !== null && state.threat > BALANCE.outpost.warnSeconds
+export const rewardFor = (state: BaseState, early = isEarly(state)): Amounts => {
   const { reward, rewardPerNight } = RAIDERS[state.place]
-  const more = 1 + bonus(state, 'reward')
+  const more = 1 + bonus(state, 'reward') + (early ? BALANCE.outpost.earlyBonus : 0)
   return Object.fromEntries(Object.entries(reward).map(([good, n]) => [good, Math.round((n + state.nights * (rewardPerNight[good as Good] ?? 0)) * more)]))
 }
 
@@ -85,14 +89,14 @@ export const rewardFor = (state: BaseState): Amounts => {
 export function startRaid(state: BaseState): BaseState {
   if (state.raid || !foxesKnow(state)) return state
   const draft = { ...state, beavers: state.beavers.map((b) => ({ ...b })) }
-  begin(draft)
+  begin(draft, isEarly(state))
   return draft
 }
 
 /** Mutates the draft. Everybody drops their work and comes home. */
-function begin(draft: BaseState): void {
+function begin(draft: BaseState, early = false): void {
   const total = packSize(draft)
-  draft.raid = { foxes: [], shots: [], waiting: total, total, spawnIn: 2, chased: 0, stolen: {}, bites: {}, guards: {} }
+  draft.raid = { foxes: [], shots: [], waiting: total, total, spawnIn: 2, chased: 0, stolen: {}, bites: {}, early, guards: {} }
   draft.report = null
   for (const b of draft.beavers) Object.assign(b, { task: null, path: [], work: 0, rest: 0 })
 }
@@ -159,7 +163,7 @@ function nearestOpen(draft: BaseState, edge: Tile): Tile {
 
 function finish(draft: BaseState, raid: Raid): void {
   const won = raid.chased >= raid.total * R.winShare
-  const reward = won ? rewardFor(draft) : {}
+  const reward = won ? rewardFor(draft, raid.early) : {}
   const cap = storageCap(draft)
   for (const good of GOODS) draft.stock[good] = Math.max(draft.stock[good], Math.min(cap, draft.stock[good] + (reward[good] ?? 0)))
   const { shared } = draft
@@ -169,6 +173,8 @@ function finish(draft: BaseState, raid: Raid): void {
     shared.turn++
     draft.nights++
   }
+  // Friends on loan go home after a few nights.
+  draft.beavers = draft.beavers.flatMap((b) => (!b.guest ? [b] : b.guest.nights > 1 ? [{ ...b, guest: { ...b.guest, nights: b.guest.nights - 1 } }] : []))
   if (draft.place !== 'valley') draft.hold = won ? BALANCE.outpost.hold : draft.hold - 1
   if (draft.threat !== null) draft.threat = BALANCE.outpost.threatSeconds
   draft.report = { won, damaged: won ? 0 : damage(draft), chased: raid.chased, total: raid.total, stolen: raid.stolen, reward }

@@ -1,5 +1,6 @@
 import { FAMILY, HOMES, type BuildingKind, type Resident, type Species } from './catalog'
 import type { Good } from './goods'
+import type { PlaceId } from './lands'
 import type { Tile } from './map'
 
 /** Helpers do a bit of everything; the others are faster at their own trade. */
@@ -28,6 +29,10 @@ export interface Beaver extends Resident, Tile {
   work: number
   /** Seconds to rest before choosing something new. */
   rest: number
+  /** Sent by a friend, to stand guard for a few nights. */
+  guest?: { from: string; nights: number }
+  /** Fled to the valley from this outpost, where it lived in this home. */
+  from?: { place: PlaceId; home: number }
 }
 
 const NAMES = ['Benny', 'Willow', 'Alder', 'Hazel', 'Rowan', 'Bramble', 'Aspen', 'Juniper', 'Birch', 'Clover', 'Moss', 'Fern', 'Poppy', 'Bruno', 'Olga', 'Tundra', 'Digby', 'Pebble', 'Mabel', 'Otis', 'Sage', 'Flint', 'Ivy', 'Barley', 'Nell', 'Tuck']
@@ -42,14 +47,16 @@ export const newBeaver = (id: number, home: number, tile: Tile, resident: Reside
 
 /** Give a grown beaver another job. It drops what it was doing, but keeps what it carries. */
 export function assignJob<S extends { beavers: Beaver[] }>(state: S, id: number, job: Job): S {
-  if (!state.beavers.some((b) => b.id === id && b.grown && b.job !== job)) return state
+  if (!state.beavers.some((b) => b.id === id && b.grown && !b.guest && b.job !== job)) return state
   const beavers = state.beavers.map((b) => (b.id === id ? { ...b, job, task: null, path: [], work: 0, rest: 0 } : b))
   return { ...state, beavers }
 }
 
 /** After a lodge was upgraded: the family grows, children grow up and outfits improve. */
-export function growFamily(draft: { beavers: Beaver[]; nextId: number }, lodge: { id: number; level: number; kind: BuildingKind } & Tile): void {
-  const family = draft.beavers.filter((b) => b.home === lodge.id)
+export function growFamily(draft: { beavers: Beaver[]; nextId: number; away: number[] }, lodge: { id: number; level: number; kind: BuildingKind } & Tile): void {
+  // A family that is torn apart waits for the others before anything changes.
+  if (draft.away.includes(lodge.id)) return
+  const family = draft.beavers.filter((b) => b.home === lodge.id).sort((a, b) => Number(b.grown) - Number(a.grown) || b.tier - a.tier)
   FAMILY[lodge.level - 1]?.forEach((resident, i) => {
     const member = family[i]
     if (member) Object.assign(member, resident)

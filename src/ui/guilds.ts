@@ -4,7 +4,7 @@ import { JOBS, type Beaver } from '../sim/beaver'
 import { CHARMS, type CharmId } from '../sim/charms'
 import type { Realm } from '../sim/realm'
 import { TALENTS, TRADES, guildCost, guildMost, hallLevel, rankBoost, rankOf, type Trade } from '../sim/village'
-import { button, gauge, gift, head, price, title } from './bits'
+import { button, esc, gauge, gift, head, price, title } from './bits'
 import { beaverPic, pic, sign } from './pics'
 import { CHARM_WORDS, GUILD_WORDS, JOB_WORDS, PLACE_WORDS, RANKS, SPECIES_WORDS } from './words'
 
@@ -14,8 +14,14 @@ const role = (b: Beaver): string => {
   const rank = b.job === 'helper' ? 0 : rankOf(practiceOf(b, b.job))
   return `${rank ? `${RANKS[rank]} ` : ''}${rank ? JOB_WORDS[b.job].name.toLowerCase() : JOB_WORDS[b.job].name}`
 }
+/** The trade an animal knows best. */
+export function best(b: Beaver): string {
+  const trade = [...TRADES].sort((x, y) => practiceOf(b, y) - practiceOf(b, x))[0]!
+  const rank = rankOf(practiceOf(b, trade))
+  return `${SPECIES_WORDS[b.species].name}. ${rank ? `${RANKS[rank]} ${JOB_WORDS[trade].name.toLowerCase()}` : 'No special skills yet'}`
+}
 export const member = (b: Beaver): string =>
-  `<button class="card tap" data-act="open:beaver:${b.id}">${pic(beaverPic(b), 'big')}<div><h3>${b.name}</h3><p>${role(b)}</p></div>${b.grown ? '<span class="more">Job</span>' : ''}</button>`
+  b.guest ? `<div class="card">${pic(beaverPic(b), 'big')}<div><h3>${b.name}</h3><p>On loan from ${esc(b.guest.from)}, ${b.guest.nights} more ${b.guest.nights === 1 ? 'night' : 'nights'}</p></div></div>` : `<button class="card tap" data-act="open:beaver:${b.id}">${pic(beaverPic(b), 'big')}<div><h3>${b.name}</h3><p>${role(b)}</p></div>${b.grown ? '<span class="more">Job</span>' : ''}</button>`
 
 /** Progress towards the next rank in a trade. */
 function progress(b: Beaver, trade: Trade): string {
@@ -29,6 +35,7 @@ function progress(b: Beaver, trade: Trade): string {
 
 export function animal(b: Beaver): string {
   const words = SPECIES_WORDS[b.species]
+  if (b.guest) return head(beaverPic(b), b.name, `${words.name}. ${RANKS[rankOf(practiceOf(b, 'guard'))]} guard, on loan from ${esc(b.guest.from)}.`) + `<p class="wish">Stands guard for ${b.guest.nights} more ${b.guest.nights === 1 ? 'night' : 'nights'}, then goes home.</p>`
   if (!b.grown) return head(beaverPic(b), b.name, role(b)) + '<p class="wish">Upgrade their home and this little one grows up.</p>'
   const skills = TRADES.filter((t) => practiceOf(b, t) > 0 || t === b.job)
   const jobs = JOBS.map((job) =>
@@ -40,10 +47,11 @@ export function animal(b: Beaver): string {
 /** Groups instead of a long list of animals: one guild per trade. */
 export function village(realm: Realm, state: BaseState): string {
   const grown = state.beavers.filter((b) => b.grown)
+  const guests = grown.filter((b) => b.guest)
   const helpers = grown.filter((b) => b.job === 'helper')
   const young = state.beavers.length - grown.length
   const guilds = TRADES.map((trade) => {
-    const count = grown.filter((b) => b.job === trade).length
+    const count = grown.filter((b) => b.job === trade && !b.guest).length
     return `<div class="card guild"><button class="who" data-act="open:guild:${trade}">${pic(`beaver-${trade}-2-1`, 'big')}<span><h3>${GUILD_WORDS[trade]}</h3><small>Guild level ${state.shared.guilds[trade]}</small></span></button>
       <div class="stepper"><button class="square" data-act="staff:${trade}:-1" aria-label="One less" ${count ? '' : 'aria-disabled="true"'}>${sign('minus')}</button><b>${count}</b><button class="square" data-act="staff:${trade}:1" aria-label="One more" ${helpers.length ? '' : 'aria-disabled="true"'}>${sign('plus')}</button></div></div>`
   })
@@ -51,7 +59,7 @@ export function village(realm: Realm, state: BaseState): string {
     ? `<button class="card tap" data-act="open:otter">${pic('otter', 'big')}<div><h3>Olive</h3><p>Fisher of the lake</p></div></button>`
     : state.place === 'snow' ? `<button class="card tap" data-act="open:walrus">${pic('walrus', 'big')}<div><h3>Wally</h3><p>Clam diver</p></div></button>` : ''
   return title(PLACE_WORDS[state.place].name, `${state.beavers.length} animals${young ? `, ${young} still young` : ''}. Every heart makes everybody work faster.`) + gift(realm.places.valley, 'village') + charmList(state) +
-    `<button class="card tap" data-act="open:guild:helper">${pic('beaver-helper-1-1', 'big')}<div><h3>Helpers</h3><p>Do a bit of everything, until a guild needs them</p></div><span class="more">${helpers.length}</span></button>` + guilds.join('') + friends
+    `<button class="card tap" data-act="open:guild:helper">${pic('beaver-helper-1-1', 'big')}<div><h3>Helpers</h3><p>Do a bit of everything, until a guild needs them</p></div><span class="more">${helpers.length}</span></button>` + guilds.join('') + (guests.length ? `<h3 class="part">Friends on loan</h3>${guests.map(member).join('')}` : '') + friends
 }
 
 export function guild(state: BaseState, id: string): string {
