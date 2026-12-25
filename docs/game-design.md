@@ -101,6 +101,30 @@ Each biome is its own small map with a pond, two or three resources and its own 
 
 Recipes that mix biomes give a reason to go back.
 
+## Night raids (built 2026-12-25, first version)
+
+- **The player lets night fall**, so every night is a choice: am I ready? Nothing is stolen while the player is away, and closing the game sends the foxes home.
+- Foxes take the quickest way to the barn. They bite through fences (6 bites), gates (14) and walls (24), but prefer an opening when that is quicker. Canals slow them down, like a moat.
+- Defence: watchtowers, guards (a beaver that does no other work), walls and gates. Guards that are bitten too often sit down for a while.
+- Chasing off 60% wins the night: a reward, and the next night is harder. Each night adds a fox and 12% health; every fifth night a chief leads them. Losing costs goods, never buildings or beavers, and the same night can be tried again.
+
+## Ideas from Kris (2026-12-25, to be worked out)
+
+**Goal of the whole game:** a village like in Clash of Clans that keeps growing for months, not something that starts over after five hours.
+
+1. **Biomes with outposts.** Each biome has its own animals, resources and raiders, for example snow with walrus and polar bear. The strategic question: can I already defend an outpost against stronger raiders, or will it fail?
+2. **Connecting outposts:** a cheap underground tunnel with a canal, or an expensive wall above ground around the whole connection.
+3. **Caves below the village**, like Terraria: deeper layers with better ores.
+4. **Specialists by doing:** a beaver that has cut 500 stone gets a boost, and a bigger one at 5000. Every kind of animal has its own talent (beaver: wood, yak: gathering plants) and passive skill.
+5. **Village charms:** after a boss night, pick one of three cards with different rarity, permanent or for a few days (for example 10% stronger defence).
+6. **Losing:** what happens when the main village falls?
+
+**Proposals for these**
+
+- Losing the village never erases it. A lost night costs goods; an outpost can be lost and rebuilt; the main village only gets damaged. Stonehearth has no real ending either: you can settle again with a few villagers and goods. Later, that could be a voluntary "new valley" for experienced players.
+- Order: specialists and charms first (small, and they deepen what exists), then one cave layer, then the snow outpost with a tunnel, then walls between places and more biomes.
+- Charms count nights won, not days, so nobody has to play every day.
+
 ## Risks
 
 - **Fiddly controls:** canal building on a small screen is the biggest unknown, so test it on a phone first.
@@ -110,5 +134,4 @@ Recipes that mix biomes give a reason to go back.
 
 ## Open questions
 
-1. Do raids come at a moment the player chooses, or on a timer? Proposal: the player starts them, plus announced storms.
-2. Can raids happen while the player is away? Proposal: no, to keep it cosy.
+1. Raids are built so that the player starts them and nothing happens while away. Kris still has to confirm that this feels right.

@@ -3,7 +3,7 @@
 A mobile base-building game (Clash of Clans meets Hay Day) with animals. You start as a beaver; your dam is the base you expand and defend. `beaver-game` is a working title.
 
 - `docs/game-design.md`: the concept, core loop, first playable version and open questions. **Read before designing or building a feature.** It separates Kris' decisions from proposals.
-- **Status:** playable 3D village in block style on a large scrollable map. Place, move and upgrade buildings; beaver families with babies, outfits and jobs; canals, kitchen, otter Olive, three dam levels, leaks, saving, offline progress, sound, mini map. Not built yet: raids and guards, more animals and biomes, native builds.
+- **Status:** playable 3D village in block style on a large scrollable map. Place, move and upgrade buildings; beaver families with babies, outfits and jobs; canals, kitchen, otter Olive, three dam levels, leaks, saving, offline progress, sound, mini map, night raids with foxes (guards, watchtowers, walls). Not built yet: more animals and biomes, native builds.
 
 Keep this file short: current rules and state only. Feature history and the "why" go in `docs/<topic>.md`, linked from here.
 
