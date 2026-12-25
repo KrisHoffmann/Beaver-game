@@ -3,7 +3,7 @@
 A mobile base-building game (Clash of Clans meets Hay Day) with animals. You start as a beaver; your dam is the base you expand and defend. `beaver-game` is a working title.
 
 - `docs/game-design.md`: the concept, core loop, first playable version and open questions. **Read before designing or building a feature.** It separates Kris' decisions from proposals.
-- **Status:** playable 3D village in block style on a large scrollable map. Place, move and upgrade buildings; beaver families with babies, outfits and jobs; canals, kitchen, otter Olive, three dam levels, leaks, saving, offline progress, sound, mini map, night raids with foxes (guards, watchtowers, walls). Not built yet: more animals and biomes, native builds.
+- **Status:** playable 3D game in block style with three places: beaver valley, cave and snow outpost, joined by tunnels or a walled road. Buildings, families of four species, jobs with ranks, guilds, charms, canals, kitchen, raids per place, saving, offline progress. Not built yet: more biomes, raids between players, native builds.
 
 Keep this file short: current rules and state only. Feature history and the "why" go in `docs/<topic>.md`, linked from here.
 
@@ -25,6 +25,7 @@ TypeScript, three.js, Vite, Vitest. Planned: Capacitor for iOS/Android, with the
 ## Architecture
 
 - `src/sim/`: game rules as pure functions, `state in, state out`. No three.js, no browser APIs, no `Date.now()` or `Math.random()`; pass time and randomness in. ESLint enforces this. It keeps rules testable and lets a server reuse them later.
+- `Realm` (`src/sim/realm.ts`) holds all places; each place is a full `BaseState` run by the same rules. What places have in common (`shared`, `hearts`) is copied by `put`: always change a place through it, and raise `shared.turn` when changing `shared`.
 - `src/models/`: every building, animal and plant as small blocks in code (`Vox`), with shared colours in `palette.ts`. 10 blocks per tile.
 - `src/world/`: the three.js world. It draws state and contains no game rules. `Ground` rebuilds only the pieces that changed; anything numerous uses instancing.
 - `src/game/`: `Game` connects rules, world and interface; `Tools` handles digging and placing; `Controls` handles touch.

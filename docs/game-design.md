@@ -90,7 +90,7 @@ Kris wants the feeling of building in Stonehearth, and levels like the buildings
 
 ### Biomes (proposal, Kris likes the idea)
 
-Each biome is its own small map with a pond, two or three resources and its own animals. All biomes share one storage.
+Each biome is its own map with a pond, two or three resources and its own animals.
 
 | Biome | Animals | Resources | Twist |
 |---|---|---|---|
@@ -106,24 +106,30 @@ Recipes that mix biomes give a reason to go back.
 - **The player lets night fall**, so every night is a choice: am I ready? Nothing is stolen while the player is away, and closing the game sends the foxes home.
 - Foxes take the quickest way to the barn. They bite through fences (6 bites), gates (14) and walls (24), but prefer an opening when that is quicker. Canals slow them down, like a moat.
 - Defence: watchtowers, guards (a beaver that does no other work), walls and gates. Guards that are bitten too often sit down for a while.
-- Chasing off 60% wins the night: a reward, and the next night is harder. Each night adds a fox and 12% health; every fifth night a chief leads them. Losing costs goods, never buildings or beavers, and the same night can be tried again.
+- Chasing off 60% wins the night: a reward, and the next night is harder. Each night adds a fox and 12% health; every fifth night a chief leads them. Losing costs goods and damages a building, and the same night can be tried again.
 
-## Ideas from Kris (2026-12-25, to be worked out)
+## Outposts, guilds and charms (built 2026-12-25, first version)
 
-**Goal of the whole game:** a village like in Clash of Clans that keeps growing for months, not something that starts over after five hours.
+**Goal of the whole game (Kris):** a village like in Clash of Clans that always expands and keeps growing for months.
 
-1. **Biomes with outposts.** Each biome has its own animals, resources and raiders, for example snow with walrus and polar bear. The strategic question: can I already defend an outpost against stronger raiders, or will it fail?
-2. **Connecting outposts:** a cheap underground tunnel with a canal, or an expensive wall above ground around the whole connection.
-3. **Caves below the village**, like Terraria: deeper layers with better ores.
-4. **Specialists by doing:** a beaver that has cut 500 stone gets a boost, and a bigger one at 5000. Every kind of animal has its own talent (beaver: wood, yak: gathering plants) and passive skill.
-5. **Village charms:** after a boss night, pick one of three cards with different rarity, permanent or for a few days (for example 10% stronger defence).
-6. **Losing:** what happens when the main village falls?
+**Decided by Kris:** the main village can be damaged but never wiped. Outposts can really be lost.
 
-**Proposals for these**
+- **Places:** valley, cave and snow each have their own map, dam, storage, animals and raiders (`src/sim/lands.ts`, `realm.ts`). The World button switches between them. Dam level 2 opens the cave; the snow needs the cave first.
+- **Cave:** solid rock. The player marks rock, miners dig it. Deeper means better ore (iron, gold, crystal) but slower digging. Crawlers come out of the dug tunnels, so digging also opens ways in.
+- **Snow:** yaks, polar bears, Wally the walrus (clams), gold and herbs. Wolves have 2.4 times the health of foxes.
+- **Outpost raids come by themselves**, every 15 minutes of play and never while away. Three lost nights in a row and the outpost falls, with its animals. The player can also start the night early.
+- **Lost nights damage** one or two buildings, which stop working until helpers or builders repair them for free.
+- **Connections:** a tunnel (three levels) is cheap. The walled road to the snow is expensive, carries more, closes one side to wolves and makes defenders 30% stronger. Per good the player chooses: to the valley, to the outpost, or stay. Outposts have no planks of their own, so they depend on the connection.
+- **Specialists by doing:** 100, 500, 2000 and 5000 goods in a trade give +10, 25, 45 and 70% speed for good. Talents: beaver wood, mole mining, yak gathering and carrying, bear guarding.
+- **Guilds** (Kris' idea, to keep many animals manageable on a phone): one group per trade with plus and minus. The guild hall teaches a whole guild, up to level 6, for all places together.
+- **Charms:** after each chief (every fifth night won) pick one of three cards: common (5 nights won), rare or legendary (mostly forever). They count nights won, not days, so nobody has to play every day.
+- Balance check by simulation: one tower and one guard hold the first cave night; two level 2 towers and two guards hold about five cave nights or three in the snow; night 17 in the snow needs more than four level 4 towers and five guards.
 
-- Losing the village never erases it. A lost night costs goods; an outpost can be lost and rebuilt; the main village only gets damaged. Stonehearth has no real ending either: you can settle again with a few villagers and goods. Later, that could be a voluntary "new valley" for experienced players.
-- Order: specialists and charms first (small, and they deepen what exists), then one cave layer, then the snow outpost with a tunnel, then walls between places and more biomes.
-- Charms count nights won, not days, so nobody has to play every day.
+**Next ideas**
+
+- More biomes from the table above; a road for other places; outposts next to each other on one map.
+- Raids between players: attack a copy of somebody's village, as in Clash of Clans. Needs a server, accounts and cheat prevention. The rules already run without a screen, which helps.
+- Depth that Stonehearth has and this game lacks: needs and moods (sleep, food, comfort), furniture and items with quality, traits, designing houses, visitors and events. Proposed first: food and comfort that set a village mood, then travelling visitors.
 
 ## Risks
 
@@ -134,4 +140,5 @@ Recipes that mix biomes give a reason to go back.
 
 ## Open questions
 
-1. Raids are built so that the player starts them and nothing happens while away. Kris still has to confirm that this feels right.
+1. Is a raid on an outpost every 15 minutes exciting or annoying?
+2. Should animals of a fallen outpost flee to the valley instead of being lost?
