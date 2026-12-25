@@ -1,7 +1,8 @@
 import { BALANCE } from '../sim/balance'
 import { canPay, canRaiseDam, damCost, damNightsLeft, isActive, otterHere, storageCap, type BaseState, type Building } from '../sim/base'
 import { frontsOf } from '../sim/fronts'
-import { belongs, countOf, limitOf, upgradeCost } from '../sim/build'
+import { packOf } from '../sim/pack'
+import { belongs, broken, countOf, limitOf, repairCost, upgradeCost } from '../sim/build'
 import { BUILDINGS, BUILDING_KINDS, DECOR, DECOR_KINDS, HOMES } from '../sim/catalog'
 import { DISHES, FAVOURITE, GOODS, type Dish } from '../sim/goods'
 import { lastStand } from '../sim/refuge'
@@ -42,8 +43,8 @@ export function sheetHtml(sheet: Sheet, realm: Realm, message: string, social: S
     case 'login': return login(social)
     case 'leave': return leave(social)
     case 'forget': return forget(social)
-    case 'otter': return head('otter', 'Olive', 'Fisher of the lake. Every heart makes the canals flow faster, for good.') + gift(state, 'otter')
-    case 'walrus': return head('walrus', 'Wally', 'Clam diver, and he knows all about wolves. Every heart makes guards and watchtowers stronger, everywhere and for good. The kitchen in the valley makes his clam stew.') + gift(realm.places.valley, 'walrus')
+    case 'otter': return head('otter', 'Olive', 'Fisher of the lake. Every heart makes the canals flow faster, until you beat the next chief in the valley.') + gift(state, 'otter')
+    case 'walrus': return head('walrus', 'Wally', 'Clam diver, and he knows all about wolves. Every heart makes guards and watchtowers stronger everywhere, until you beat the next chief in the valley. The kitchen in the valley makes his clam stew.') + gift(realm.places.valley, 'walrus')
     case 'building': {
       const found = state.buildings.find((b) => b.id === Number(id))
       return found ? building(realm, state, found) : ''
@@ -88,8 +89,10 @@ function building(realm: Realm, state: BaseState, b: Building): string {
   const level = Math.max(1, b.level)
   const trouble = b.level === 0 ? '' : problem(state, b)
   const stars = !BUILDINGS[b.kind].costs[1] ? '' : `<div class="gauge" role="img" aria-label="Level ${b.level} of ${BUILDINGS[b.kind].costs.length}">${BUILDINGS[b.kind].costs.map((_, i) => `<i class="${i < b.level ? 'on' : ''}"></i>`).join('')}</div>`
-  const upgrade = b.site
-    ? `<div class="card"><div><h3>${b.site.repair ? 'Damaged by raiders' : b.level ? `Growing to level ${b.level + 1}` : 'Under construction'}</h3><p>Helpers and builders are bringing material.</p></div><div class="bar"><i style="width:${(b.site.done / b.site.trips) * 100}%"></i></div></div>`
+  const upgrade = b.site?.owed
+    ? `<div class="card"><div><h3>Broken by raiders</h3><p>It does nothing until it is repaired.</p><div class="chips">${price(state, repairCost(b))}</div></div>${button(`repair:${b.id}`, 'Repair', canPay(state, repairCost(b)))}</div>`
+    : b.site
+    ? `<div class="card"><div><h3>${b.site.repair ? 'Being repaired' : b.level ? `Growing to level ${b.level + 1}` : 'Under construction'}</h3><p>Helpers and builders are bringing material.</p></div><div class="bar"><i style="width:${(b.site.done / b.site.trips) * 100}%"></i></div></div>`
     : cost
       ? `<div class="card">${pic(`${b.kind}${b.level + 1}`, 'big')}<div><h3>Level ${b.level + 1}</h3><p>${next(b)}</p><div class="chips">${price(state, cost)}</div></div>${button(`upgrade:${b.id}`, 'Upgrade', canPay(state, cost))}</div>`
       : ''
@@ -152,18 +155,28 @@ function tracks(state: BaseState): string {
 }
 
 function night(state: BaseState): string {
-  const count = packSize(state)
+  const pack = packOf(state, packSize(state))
   const guards = state.beavers.filter((b) => b.job === 'guard' && b.grown).length
   const towers = countOf(state, 'tower')
   const words = PLACE_WORDS[state.place]
   const raiders = words.raiders.toLowerCase()
   const home = state.place === 'valley'
-  return head(words.raider, `Night ${state.nights + 1}`, `${words.raiders} come for your barn. Chase most of them off to win. ${home ? 'If you lose, they damage a building, but your home never falls.' : `This outpost falls after ${state.hold} more lost ${state.hold === 1 ? 'night' : 'nights'} in a row. They come by themselves too, every hour of play.`}`) +
-    (chiefComes(state.nights) ? card(words.chief, `${count} ${raiders}, led by their chief`, 'The chief is strong. Beat it, and you may choose a village charm.') : card(words.raider, `${count} ${raiders}`, 'They take the easiest way to the barn.')) +
+  return head(words.raider, `Night ${state.nights + 1}`, `${words.raiders} come out of the woods. Chase most of them off to win. ${home ? 'What they break stops working until you repair it. Your home never falls.' : `This outpost falls after ${state.hold} more lost ${state.hold === 1 ? 'night' : 'nights'} in a row. They come by themselves too, every hour of play.`}`) +
+    (chiefComes(state.nights) ? card(words.chief, `${pack.thief} ${raiders}, led by their chief`, 'The chief is strong. Beat it, and you may choose a village charm.') : card(words.raider, `${pack.thief} ${raiders}`, 'They steal from your barn.')) +
+    (pack.boar ? card('raider-boar', `${pack.boar} ${pack.boar === 1 ? 'boar' : 'boars'}`, 'Strong but slow. They break sawmills, farms and kitchens.') : '') +
+    (pack.badger ? card('raider-badger', `${pack.badger} ${pack.badger === 1 ? 'badger' : 'badgers'}`, 'They get through walls quickly and break watchtowers.') : '') +
     tracks(state) +
     card('beaver-guard-1-1', `${guards} ${guards === 1 ? 'guard' : 'guards'}, ${towers} ${towers === 1 ? 'watchtower' : 'watchtowers'}`, guards + towers ? 'Walls buy them time. Canals slow raiders down.' : 'Nobody keeps watch yet! Give a beaver the guard job or build a watchtower.') +
     `<div class="row"><span>${isEarly(state) ? `Reward, +${BALANCE.outpost.earlyBonus * 100}% for calling them early` : 'Reward'}</span>${list(rewardFor(state), 'ok')}</div>
     <div class="row">${button('close', 'Not yet', true, 'plain')}${button('raid', 'Let night fall', !state.raid)}</div>`
+}
+
+/** One button for everything that is broken. */
+function repairs(state: BaseState): string {
+  const all = broken(state).map(repairCost)
+  if (!all.length) return ''
+  const total = { log: all.reduce((n, c) => n + (c.log ?? 0), 0), stone: all.reduce((n, c) => n + (c.stone ?? 0), 0) }
+  return `<div class="row">${price(state, total)}${button('repair:all', 'Repair all', all.some((c) => canPay(state, c)))}</div>`
 }
 
 function dawn(state: BaseState): string {
@@ -171,10 +184,11 @@ function dawn(state: BaseState): string {
   if (!report) return ''
   const words = PLACE_WORDS[state.place]
   const lost = list(report.stolen)
-  return head(report.won ? 'beaver-guard-3-1' : words.raider, report.won ? 'You held the night!' : `The ${words.raiders.toLowerCase()} got away`, `${report.chased} of ${report.total} ${words.raiders.toLowerCase()} chased off.`) +
+  return head(report.won ? 'beaver-guard-3-1' : words.raider, report.won ? 'You held the night!' : `The ${words.raiders.toLowerCase()} got away`, `${report.chased} of ${report.total} raiders chased off.`) +
     (report.won ? `<div class="row good"><span>Reward</span>${list(report.reward)}</div>` : '') +
     (lost ? `<div class="row"><span>Stolen</span>${lost}</div>` : '<p class="wish">Not a single thing was stolen.</p>') +
-    (report.damaged ? `<p class="wish">${report.damaged === 1 ? 'One building is' : `${report.damaged} buildings are`} damaged. Helpers and builders repair them.</p>` : '') +
+    (report.damaged ? `<p class="wish">${report.damaged === 1 ? 'One building is' : `${report.damaged} buildings are`} broken${broken(state).length ? ' and must be repaired.' : '. Your animals are repairing.'}</p>` : '') + repairs(state) +
+    (report.won && state.place === 'valley' && chiefComes(state.nights - 1) ? '<p class="wish">The feast is over and all hearts are empty again. Time to cook!</p>' : '') +
     (!report.won && state.place !== 'valley' ? `<p class="wish"><b>This outpost falls after ${state.hold} more lost ${state.hold === 1 ? 'night' : 'nights'} in a row.</b></p>` : '') +
     (report.won ? '' : '<p class="wish">The same night comes again when you are ready. Try a watchtower or a wall where they came in.</p>') +
     `<div class="row">${state.shared.offer ? button('open:charms', 'Choose a charm') : !report.won && lastStand(state) ? button(`open:refuge:${state.place}`, 'Who do we save?') : button('close', 'Good morning')}</div>`

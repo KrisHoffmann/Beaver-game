@@ -2,8 +2,10 @@ import { Group, Mesh, type BufferGeometry } from 'three'
 import { raiderParts, type FoxParts } from '../models/raiders'
 import { goodModel } from '../models/nature'
 import { sfx } from '../sfx'
-import type { BaseState } from '../sim/base'
+import type { BaseState, Building } from '../sim/base'
+import { BUILDINGS } from '../sim/catalog'
 import type { Good } from '../sim/goods'
+import { TRAITS } from '../sim/pack'
 import type { Fox } from '../sim/raid'
 import { tileIndex } from '../sim/map'
 import type { Particles } from './Particles'
@@ -59,8 +61,9 @@ export class Raiders {
     p.x += (fox.x + 0.5 - p.x) * follow
     p.z += (fox.y + 0.5 - p.z) * follow
     p.y += ((swims ? -0.28 : 0) - p.y) * Math.min(1, seconds * 10)
-    const barn = state.buildings.find((b) => b.kind === 'barn')
-    const next = fox.phase === 'steal' && barn ? { x: barn.x + 0.5, y: barn.y + 0.5 } : fox.path[0]
+    const middle = (b: Building) => ({ x: b.x + (BUILDINGS[b.kind].size - 1) / 2, y: b.y + (BUILDINGS[b.kind].size - 1) / 2 })
+    const far = (b: Building) => Math.hypot(middle(b).x - fox.x, middle(b).y - fox.y)
+    const next = fox.phase === 'steal' ? state.buildings.filter((b) => TRAITS[fox.kind].wants.includes(b.kind)).map((b) => ({ ...middle(b), far: far(b) })).sort((a, b) => a.far - b.far)[0] : fox.path[0]
     if (next && Math.hypot(next.x - fox.x, next.y - fox.y) > 0.05) {
       let turn = (Math.atan2(next.x - fox.x, next.y - fox.y) - f.group.rotation.y) % (Math.PI * 2)
       if (turn > Math.PI) turn -= Math.PI * 2
@@ -76,7 +79,7 @@ export class Raiders {
     body.position.y = busy ? 0 : Math.abs(Math.sin(f.stride)) * 0.05
     tail.rotation.set(0.35, Math.sin(time * 6 + fox.id) * 0.3, 0)
     head.rotation.x = busy ? 0.35 + Math.sin(time * 22) * 0.3 : 0.05
-    if (busy && fox.phase !== 'steal' && Math.random() < seconds * 9) this.particles.burst(p.x + Math.sin(f.group.rotation.y) * 0.6, 0.4, p.z + Math.cos(f.group.rotation.y) * 0.6, [0xb58a57, 0x8d8a84], 2, 1.4, 0.07)
+    if (busy && (fox.phase !== 'steal' || fox.kind !== 'thief') && Math.random() < seconds * 9) this.particles.burst(p.x + Math.sin(f.group.rotation.y) * 0.6, 0.4, p.z + Math.cos(f.group.rotation.y) * 0.6, [0xb58a57, 0x8d8a84], 2, 1.4, 0.07)
     f.load.visible = fox.loot !== null
     if (fox.loot) {
       const { good } = fox.loot
@@ -86,8 +89,8 @@ export class Raiders {
   }
 
   private make(state: BaseState, fox: Fox): Figure {
-    const look = fox.chief ? 'chief' : 'fox'
-    const model = raiderParts(state.place, fox.chief)
+    const look = fox.chief ? 'chief' : fox.kind
+    const model = raiderParts(state.place, fox.chief, fox.kind)
     if (!this.shapes.has(look)) this.shapes.set(look, Object.fromEntries(PARTS.map((n) => [n, model[n].vox.mesh(UNIT, true)])) as Record<PartName, BufferGeometry>)
     const group = new Group()
     const add = (shape?: BufferGeometry): Mesh => {

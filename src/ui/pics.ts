@@ -75,9 +75,9 @@ function subject(name: string): Group {
     return assemble(beaverParts(job, Number(tier) as 1 | 2 | 3, grown === '1', species))
   }
   if (name.startsWith('raider')) {
-    const [, place, chief] = name.split('-') as [string, PlaceId, string]
+    const [, who, chief] = name.split('-') as [string, PlaceId | 'boar' | 'badger', string]
     group.rotation.y = 1.15
-    return assemble(raiderParts(place, chief === '1'))
+    return assemble(who === 'boar' || who === 'badger' ? raiderParts('valley', false, who) : raiderParts(who, chief === '1'))
   }
   if (name.startsWith('portal')) return add(portalModel(name.endsWith('road') ? 'road' : 'tunnel', 2))
   if (name === 'walrus') return add(walrusModel(new Vox(), 0, 0, 0), 0.3)

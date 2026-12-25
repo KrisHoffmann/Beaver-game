@@ -26,7 +26,7 @@ export const BALANCE = {
   repairSeconds: 5,
   /**
    * There are no waiting times: a higher level simply takes more farming. Measured with real players, one connected
-   * tree farm gives about 20 planks a minute, so planks alone never slow a good village down. Storage and ore do.
+   * tree farm gave 20 planks a minute, which filled every barn within minutes. It is half of that now. Still, planks alone never slow a good village down. Storage and ore do.
    */
   damCosts: [
     { plank: 10, stone: 15 },
@@ -72,7 +72,7 @@ export const BALANCE = {
   tripsPerLevel: 1,
 
   /** Seconds of work per item in a machine, and the speed gained per building level. */
-  workSeconds: { nursery: 3, sawmill: 2.2, holt: 3.5, berries: 3, walrus: 3.5 },
+  workSeconds: { nursery: 6, sawmill: 2.2, holt: 7, berries: 6, walrus: 7 },
   machineSpeedPerLevel: 0.5,
   /** Finished items a building holds before it pauses. */
   outputBuffer: 3,
@@ -81,7 +81,7 @@ export const BALANCE = {
   /** Other goods that can queue inside a sawmill on their way through. */
   passBuffer: 3,
   /** Storage per good, per barn level. */
-  barnSpace: [60, 120, 240, 480, 800, 1200, 1800, 2600],
+  barnSpace: [80, 160, 320, 640, 1000, 1500, 2200, 3000],
 
   /** Night raids. The player decides when night falls; nothing is ever stolen while away. */
   raid: {
@@ -93,7 +93,7 @@ export const BALANCE = {
     frontsFromNight: [1, 2, 5],
     health: 5,
     /** Health grows by this factor every night, so defence has to keep growing too. */
-    healthGrowth: 1.12,
+    healthGrowth: 1.15,
     /** Every so many nights a chief leads the pack. */
     chiefEvery: 5,
     chiefHealth: 5,
@@ -105,6 +105,9 @@ export const BALANCE = {
     swimSpeed: 0.5,
     biteSeconds: 0.6,
     stealSeconds: 2.5,
+    /** Seconds a boar or badger needs to break a building. */
+    smashSeconds: 4,
+    smashSecondsPerLevel: 1.5,
     loot: 6,
     /** Share of the foxes that must be chased off to win the night. */
     winShare: 0.6,
@@ -149,11 +152,15 @@ export const BALANCE = {
   /** The otter moves in once the pond is this deep. */
   otterFromDamLevel: 2,
   recipes: {
-    pie: { needs: { fish: 3, berry: 3 }, seconds: 45 },
-    jam: { needs: { berry: 5 }, seconds: 30 },
-    stew: { needs: { clam: 4, herb: 3 }, seconds: 60 },
+    pie: { needs: { fish: 8, berry: 8 }, seconds: 45 },
+    jam: { needs: { berry: 12 }, seconds: 30 },
+    stew: { needs: { clam: 8, herb: 6 }, seconds: 60 },
   } as Record<Dish, { needs: Amounts; seconds: number }>,
   maxHearts: 5,
+  /** A full row is a feast, worth this many hearts extra. */
+  feastHearts: 2,
+  /** Share of what a building cost that a repair takes, in logs and again in stone. Never planks: the sawmill may be broken. */
+  repairShare: 0.75,
   /** Extra canal speed (tiles per second) per otter heart. */
   otterSpeedPerHeart: 0.25,
   /** Extra strength of guards and towers per walrus heart. */

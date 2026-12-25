@@ -1,4 +1,5 @@
 import type { PlaceId } from '../sim/lands'
+import type { RaiderKind } from '../sim/pack'
 import type { Part } from './animals'
 import { C } from './palette'
 import { Vox } from './voxel'
@@ -6,7 +7,9 @@ import { Vox } from './voxel'
 export type FoxParts = Record<'body' | 'head' | 'tail' | 'legs' | 'legsBack', Part>
 
 /** Foxes in the valley, crawlers in the cave and wolves in the snow. */
-export function raiderParts(place: PlaceId, chief: boolean): FoxParts {
+export function raiderParts(place: PlaceId, chief: boolean, kind: RaiderKind = 'thief'): FoxParts {
+  if (kind === 'boar') return boarParts()
+  if (kind === 'badger') return badgerParts()
   return place === 'cave' ? crawlerParts(chief) : foxParts(chief, place === 'snow')
 }
 
@@ -44,5 +47,31 @@ function crawlerParts(chief: boolean): FoxParts {
   return {
     body: { vox: body, joint: [0, 0, 0] }, head: { vox: head, joint: [0, 3, 5] }, tail: { vox: new Vox().box(0, 0, -2, 1, 1, 2, edge), joint: [0, 4, -7] },
     legs: { vox: legs(0), joint: [0, 4, 0] }, legsBack: { vox: legs(1), joint: [0, 4, 0] },
+  }
+}
+
+/** Heavy, with a bristly back and tusks. */
+function boarParts(): FoxParts {
+  const [hide, dark, snout] = [0x5b4334, 0x33251d, 0xa9776a]
+  const body = new Vox().box(-4, 4, -6, 9, 7, 13, hide, 0.08).box(-3, 11, -5, 7, 1, 11, hide, 0.08).box(0, 12, -5, 1, 2, 10, dark).box(-3, 3, -5, 7, 1, 11, dark)
+  const head = new Vox().box(-3, 0, 0, 7, 7, 5, hide, 0.08).box(-2, 0, 5, 5, 4, 3, hide).box(-1, 1, 8, 3, 3, 1, snout).set(-1, 2, 9, C.dark, 0).set(1, 2, 9, C.dark, 0)
+  head.box(-3, 1, 6, 1, 3, 1, C.cream).box(3, 1, 6, 1, 3, 1, C.cream).box(-4, 6, 1, 2, 3, 1, dark).box(3, 6, 1, 2, 3, 1, dark).box(-3, 4, 5, 1, 1, 1, C.glow, 0).box(3, 4, 5, 1, 1, 1, C.glow, 0)
+  return walker(body, head, new Vox().box(0, 0, -3, 1, 1, 3, dark), dark, [0, 5, 7], 3)
+}
+
+/** Low and broad, with a striped face and big digging claws. */
+function badgerParts(): FoxParts {
+  const [fur, dark] = [0x8b8d8f, 0x26262a]
+  const body = new Vox().box(-3, 3, -6, 7, 5, 12, fur, 0.08).box(-3, 2, -5, 7, 1, 10, dark).box(-1, 8, -5, 3, 1, 10, 0xb9bbbc)
+  const head = new Vox().box(-2, 0, 0, 5, 4, 5, C.cream).box(-1, 0, 5, 3, 2, 3, C.cream).box(0, 1, 8, 1, 1, 1, C.dark, 0).box(-2, 1, 1, 1, 3, 5, dark).box(2, 1, 1, 1, 3, 5, dark)
+  head.set(-2, 2, 5, C.glow, 0).set(2, 2, 5, C.glow, 0).box(-3, 3, 0, 1, 2, 2, dark).box(3, 3, 0, 1, 2, 2, dark)
+  return walker(body, head, new Vox().box(-1, 0, -4, 3, 2, 4, 0xb9bbbc), dark, [0, 4, 6], 2)
+}
+
+function walker(body: Vox, head: Vox, tail: Vox, leg: number, neck: [number, number, number], wide: number): FoxParts {
+  const legs = (side: number) => new Vox().box(side * wide, -4, 3, 2, 4, 2, leg).box(-side * wide, -4, -5, 2, 4, 2, leg)
+  return {
+    body: { vox: body, joint: [0, 0, 0] }, head: { vox: head, joint: neck }, tail: { vox: tail, joint: [0, 6, -6] },
+    legs: { vox: legs(-1), joint: [0, 4, 0] }, legsBack: { vox: legs(1), joint: [0, 4, 0] },
   }
 }

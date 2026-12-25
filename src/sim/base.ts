@@ -2,7 +2,7 @@ import { BALANCE } from './balance'
 import { BUILDINGS, type BuildingKind, type DecorKind } from './catalog'
 import { GOODS, emptyStock, type Amounts, type Dish, type Friend, type Good, type RawGood } from './goods'
 import { LANDS, type PlaceId, type PlantKind } from './lands'
-import { bonus, newShared, type Shared } from './village'
+import { bonus, heartPower, newShared, type Shared } from './village'
 import { COLS, DAM_LEFT, DAM_RIGHT, DAM_ROW, ROWS, isLand, sameTile, tileIndex, type Dir, type Tile } from './map'
 import { newBeaver, type Beaver } from './beaver'
 import type { NightReport, Raid } from './raid'
@@ -28,7 +28,7 @@ export interface Building extends Tile {
   /** 0 while it is being built for the first time. */
   level: number
   /** Building work in progress: trips with material done, out of the total. */
-  site: { done: number; trips: number; /** Fixing damage instead of adding a level. */ repair?: boolean } | null
+  site: { done: number; trips: number; /** Fixing damage instead of adding a level. */ repair?: boolean; /** Broken: nothing happens until the player pays. */ owed?: boolean } | null
   /** Logs waiting to be sawn. */
   input: number
   /** Finished items waiting for room on a canal. */
@@ -191,7 +191,7 @@ export const isActive = (state: BaseState, b: Building): boolean =>
 export const otterHere = (state: BaseState): boolean =>
   state.place === 'valley' && state.damLevel >= BALANCE.otterFromDamLevel
 export const canalSpeed = (state: BaseState): number =>
-  (BALANCE.canalSpeedBase + BALANCE.canalSpeedPerLevel * state.damLevel + BALANCE.otterSpeedPerHeart * state.hearts.otter) * (1 + bonus(state, 'canal'))
+  (BALANCE.canalSpeedBase + BALANCE.canalSpeedPerLevel * state.damLevel + BALANCE.otterSpeedPerHeart * heartPower(state, 'otter')) * (1 + bonus(state, 'canal'))
 
 /** Storage per good. Every barn adds its own space. */
 export const storageCap = (state: BaseState): number =>

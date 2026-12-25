@@ -98,6 +98,8 @@ export const connections = (realm: Realm): Connection[] =>
 
 const O = BALANCE.outpost
 export type Outpost = Exclude<PlaceId, 'valley'>
+/** What each outpost is there for. */
+export const FINDS: Record<Outpost, readonly Good[]> = { cave: ['iron', 'gold', 'crystal'], snow: ['gold', 'clam', 'herb'] }
 export const foundCost = (place: Outpost): Amounts => O.found[place]!
 
 /** Why an outpost cannot be founded yet, apart from its cost. */
@@ -126,7 +128,7 @@ export function found(realm: Realm, place: Outpost, now: number): Realm {
     beavers: [],
     nextId: 4,
     threat: O.threatSeconds,
-    flow: Object.fromEntries((place === 'cave' ? ['iron', 'gold', 'crystal'] : ['gold', 'clam', 'herb']).map((g) => [g, 'home'])),
+    flow: Object.fromEntries(FINDS[place].map((g) => [g, 'home'])),
   }
   // A whole family moves in, with names that the valley does not have yet.
   growFamily(outpost, outpost.buildings[0]!)
@@ -153,10 +155,12 @@ export function buildRoad(realm: Realm): Realm {
   return put(put(realm, pay(valley, O.roadCost)), { ...snow, link: { kind: 'road', level: Math.max(1, snow.link?.level ?? 1) } })
 }
 
-/** Switch a good: it stays, travels to the outpost, or goes home. A new outpost mostly needs things, so that comes first. */
+/** Switch a good: it stays, travels to the outpost, or goes home. A new outpost mostly needs things, but what is found there goes home first. */
 export function setFlow(outpost: BaseState, good: Good): BaseState {
   const { [good]: way, ...rest } = outpost.flow
-  return { ...outpost, flow: way === 'home' ? rest : { ...rest, [good]: way === 'out' ? 'home' : 'out' } }
+  const order = FINDS[outpost.place as Outpost].includes(good) ? (['home', 'out'] as const) : (['out', 'home'] as const)
+  const next = way === undefined ? order[0] : way === order[0] ? order[1] : null
+  return { ...outpost, flow: next ? { ...rest, [good]: next } : rest }
 }
 
 export const goTo = (realm: Realm, place: PlaceId): Realm => (realm.places[place] ? { ...realm, at: place } : realm)

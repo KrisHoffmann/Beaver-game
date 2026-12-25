@@ -6,6 +6,7 @@ import { chaseOff, route, stepFox } from './foxes'
 import { frontsOf } from './fronts'
 import { GOODS, type Amounts, type Good } from './goods'
 import type { PlaceId } from './lands'
+import { TRAITS, kindOf, type RaiderKind } from './pack'
 import { COLS, DAM_ROW, ROWS, tileAt, tileIndex, type Tile } from './map'
 import { random } from './random'
 import { bonus } from './village'
@@ -13,6 +14,7 @@ import { findPath } from './walk'
 
 export interface Fox extends Tile {
   id: number
+  kind: RaiderKind
   chief: boolean
   health: number
   full: number
@@ -43,6 +45,8 @@ export interface Raid {
   total: number
   spawnIn: number
   chased: number
+  /** Buildings broken so far. */
+  smashed: number
   stolen: Amounts
   /** Bites taken so far, per barrier tile. */
   bites: Record<number, number>
@@ -97,7 +101,7 @@ export function startRaid(state: BaseState): BaseState {
 /** Mutates the draft. Everybody drops their work and comes home. */
 function begin(draft: BaseState, early = false): void {
   const total = packSize(draft)
-  draft.raid = { foxes: [], shots: [], waiting: total, total, spawnIn: 2, chased: 0, stolen: {}, bites: {}, early, guards: {} }
+  draft.raid = { foxes: [], shots: [], waiting: total, total, spawnIn: 2, chased: 0, smashed: 0, stolen: {}, bites: {}, early, guards: {} }
   draft.report = null
   for (const b of draft.beavers) Object.assign(b, { task: null, path: [], work: 0, rest: 0 })
 }
@@ -124,11 +128,12 @@ export function stepRaid(draft: BaseState, seconds: number): void {
 
 function spawn(draft: BaseState, raid: Raid): void {
   raid.spawnIn = Math.max(R.leastBetween, R.secondsBetween - draft.nights * R.secondsLessPerNight)
+  const kind = kindOf(draft, raid.total - raid.waiting, raid.total)
   raid.waiting--
   const chief = raid.waiting === 0 && chiefComes(draft.nights)
-  const health = R.health * RAIDERS[draft.place].health * R.healthGrowth ** draft.nights * (chief ? R.chiefHealth : 1) * (1 - bonus(draft, 'calm'))
+  const health = R.health * RAIDERS[draft.place].health * R.healthGrowth ** draft.nights * (chief ? R.chiefHealth : 1) * TRAITS[kind].health * (1 - bonus(draft, 'calm'))
   const den = draft.rock.length ? darkCorner(draft) : nearestOpen(draft, edgeTile(draft, raid))
-  raid.foxes.push({ id: draft.nextId++, chief, health, full: health, den, x: den.x, y: den.y, path: route(draft, den), phase: 'in', work: 0, loot: null })
+  raid.foxes.push({ id: draft.nextId++, kind, chief, health, full: health, den, x: den.x, y: den.y, path: route(draft, den, kind), phase: 'in', work: 0, loot: null })
 }
 
 /** The pack splits up evenly over the sides it comes from, a few tiles apart. */
@@ -173,13 +178,15 @@ function finish(draft: BaseState, raid: Raid): void {
     if (chiefComes(draft.nights)) shared.offer ??= drawCards(draft, draft.nights)
     shared.charms = shared.charms.flatMap((c) => (c.left === null ? [c] : c.left > 1 ? [{ ...c, left: c.left - 1 }] : []))
     shared.turn++
+    // The feast lasts until a chief is beaten at home. Then everybody gets hungry again.
+    if (draft.place === 'valley' && chiefComes(draft.nights)) draft.hearts = { village: 0, otter: 0, walrus: 0 }
     draft.nights++
   }
   // Friends on loan go home after a few nights.
   draft.beavers = draft.beavers.flatMap((b) => (!b.guest ? [b] : b.guest.nights > 1 ? [{ ...b, guest: { ...b.guest, nights: b.guest.nights - 1 } }] : []))
   if (draft.place !== 'valley') draft.hold = won ? BALANCE.outpost.hold : draft.hold - 1
   if (draft.threat !== null) draft.threat = BALANCE.outpost.threatSeconds
-  draft.report = { won, damaged: won ? 0 : damage(draft), chased: raid.chased, total: raid.total, stolen: raid.stolen, reward }
+  draft.report = { won, damaged: raid.smashed + (won ? 0 : damage(draft)), chased: raid.chased, total: raid.total, stolen: raid.stolen, reward }
   draft.raid = null
 }
 
@@ -188,6 +195,6 @@ function damage(draft: BaseState): number {
   const sound = draft.buildings.filter((b) => b.level > 0 && !b.site && !['barn', 'holt', 'walrus'].includes(b.kind))
   const first = Math.floor(random(draft) * sound.length)
   const hit = sound.filter((_, i) => i === first || random(draft) < 0.2).slice(0, 2)
-  for (const b of hit) b.site = { done: 0, trips: 2, repair: true }
+  for (const b of hit) b.site = { done: 0, trips: 2, repair: true, owed: true }
   return hit.length
 }

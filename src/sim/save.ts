@@ -140,7 +140,7 @@ function building(value: unknown): Building | null {
   const at = { x: whole(value.x, 0, COLS - size, 0), y: whole(value.y, FIRST_BUILD_ROW, ROWS - size, FIRST_BUILD_ROW) }
   const level = whole(value.level, 0, costs.length, 0)
   const site: Building['site'] = isRecord(value.site)
-    ? { trips: whole(value.site.trips, 1, 20, 3), done: whole(value.site.done, 0, 19, 0), ...(value.site.repair === true ? { repair: true } : {}) }
+    ? { trips: whole(value.site.trips, 1, 20, 3), done: whole(value.site.done, 0, 19, 0), ...(value.site.repair === true ? { repair: true, ...(value.site.owed === true ? { owed: true } : {}) } : {}) }
     : level === 0 ? { trips: 1, done: 0 } : null
   return {
     ...makeBuilding(whole(value.id, 1, 1e9, 1), kind, at, level),

@@ -27,7 +27,7 @@ export function advance(state: BaseState, now: number): BaseState {
   const sampled = replay(settled, BALANCE.replayMs)
   const samples = (gap - BALANCE.replayMs) / BALANCE.replayMs
   if (samples > BALANCE.sitesDoneAfterSamples) {
-    for (const b of sampled.buildings) if (b.site) finishSite(sampled, b)
+    for (const b of sampled.buildings) if (b.site && !b.site.owed) finishSite(sampled, b)
   }
   const cap = storageCap(sampled)
   for (const good of EARNED) {

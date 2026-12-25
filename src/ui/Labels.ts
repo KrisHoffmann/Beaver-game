@@ -24,7 +24,8 @@ export class Labels {
       const middle = BUILDINGS[b.kind].size / 2
       const at = { x: b.x + middle, y: middle * 1.5 + 0.5, z: b.y + middle }
       if (marks[b.id]) wanted.set(`${b.id}`, { at, html: `<b class="here">${marks[b.id]}</b>` })
-      else if (b.site) wanted.set(`${b.id}`, { at, html: `${b.site.repair ? '<b class="warn">Damaged</b>' : ''}<div class="bar"><i style="width:${(b.site.done / b.site.trips) * 100}%"></i></div>` })
+      else if (b.site?.owed) wanted.set(`${b.id}`, { at, html: '<b class="warn">Broken</b>' })
+      else if (b.site) wanted.set(`${b.id}`, { at, html: `${b.site.repair ? '<b class="warn">Repairing</b>' : ''}<div class="bar"><i style="width:${(b.site.done / b.site.trips) * 100}%"></i></div>` })
       else if (state.raid || !RECIPES[b.kind].makes.length || (b.kind === 'holt' && !otterHere(state))) continue
       else if (!isActive(state, b)) wanted.set(`${b.id}`, { at, html: '<b class="warn">Too dry</b>' })
       else {

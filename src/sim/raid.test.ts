@@ -2,7 +2,11 @@ import { describe, expect, it } from 'vitest'
 import { advance } from './advance'
 import type { BaseState } from './base'
 import { BARRIERS } from './catalog'
+import { BALANCE } from './balance'
+import { broken, repairBuildings } from './build'
 import { frontsOf } from './fronts'
+import { packOf } from './pack'
+import { heartPower } from './village'
 import { tileIndex } from './map'
 import { chiefComes, packSize, rewardFor, startRaid } from './raid'
 import { play, reload, t, village } from './testkit'
@@ -67,9 +71,41 @@ describe('a night', () => {
     expect(dens.length).toBeGreaterThan(3)
     for (const den of dens) expect(Math.min(...frontsOf(start).map(({ at }) => Math.hypot(at.x - den.x, at.y - den.y)))).toBeLessThan(8)
   })
+  it('brings boars and badgers later, who want other buildings', () => {
+    const at = (nights: number): BaseState => ({ ...ready([['tower', 20, 17], ['sawmill', 14, 14]]), nights })
+    expect(packOf(at(1), packSize(at(1)))).toEqual({ thief: 3, boar: 0, badger: 0 })
+    expect(packOf(at(2), packSize(at(2))).boar).toBeGreaterThan(0)
+    expect(packOf(at(6), packSize(at(6))).badger).toBeGreaterThan(0)
+    // Nothing to break: then they are all thieves.
+    expect(packOf({ ...ready(), nights: 6 }, 8)).toEqual({ thief: 8, boar: 0, badger: 0 })
+  })
+  it('breaks buildings, which stay broken until the player pays', () => {
+    const start = { ...ready([['sawmill', 14, 14]]), nights: 2, beavers: [] }
+    const night = play(startRaid(start), 120)
+    const mill = (s: BaseState) => s.buildings.find((b) => b.kind === 'sawmill')!
+    expect(mill(night).site).toMatchObject({ repair: true, owed: true })
+    expect(night.report!.damaged).toBeGreaterThan(0)
+    expect(mill(reload(night, night.updatedAt)!).site?.owed).toBe(true)
+    const crew = { ...night, beavers: ready().beavers, stock: { ...night.stock, log: 50, stone: 50 } }
+    expect(mill(play(crew, 60)).site?.owed).toBe(true)
+    expect(mill(advance(crew, crew.updatedAt + 3_600_000)).site?.owed).toBe(true)
+    const paid = repairBuildings(crew, null)
+    expect(paid.stock.log).toBeLessThan(50)
+    expect(broken(paid)).toHaveLength(0)
+    expect(mill(play(paid, 60)).site).toBeNull()
+    const poor = { ...crew, stock: { ...crew.stock, log: 0 } }
+    expect(repairBuildings(poor, null)).toBe(poor)
+  })
+  it('ends the feast when the chief is beaten', () => {
+    const base = { ...ready([...towers, ['tower', 23, 13, 4], ['tower', 18, 15, 4]]), hearts: { village: 5, otter: 2, walrus: 0 } }
+    const won = (nights: number) => play(startRaid({ ...base, nights }), 150)
+    expect(won(0)).toMatchObject({ nights: 1, hearts: { village: 5 } })
+    expect(won(4)).toMatchObject({ nights: 5, hearts: { village: 0, otter: 0 } })
+    expect(heartPower(base, 'village')).toBe(5 + BALANCE.feastHearts)
+  })
   it('gives stolen goods back when the thief is caught', () => {
     const night = play(startRaid(ready()), 0)
-    const fox = { id: 900, chief: false, health: 0, full: 5, den: t(0, 20), x: 5, y: 20, path: [t(4, 20)], phase: 'out' as const, work: 0, loot: { good: 'log' as const, count: 6 } }
+    const fox = { id: 900, kind: 'thief' as const, chief: false, health: 0, full: 5, den: t(0, 20), x: 5, y: 20, path: [t(4, 20)], phase: 'out' as const, work: 0, loot: { good: 'log' as const, count: 6 } }
     const caught = { ...night, stock: { ...night.stock, log: 34 }, raid: { ...night.raid!, waiting: 0, total: 1, foxes: [fox], stolen: { log: 6 } } }
     const after = play(caught, 1)
     expect(after.stock.log).toBe(40)

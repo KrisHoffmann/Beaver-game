@@ -3,7 +3,7 @@ import { canPay, pay, type BaseState } from './base'
 import { JOBS, type Beaver, type Job } from './beaver'
 import { CHARMS, type CharmId, type Effect } from './charms'
 import type { Species } from './catalog'
-import type { Amounts, Ore } from './goods'
+import type { Amounts, Friend, Ore } from './goods'
 
 /** Everything that all places have in common. Whoever changes it raises `turn`, so the others can follow. */
 export interface Shared {
@@ -35,10 +35,14 @@ export const rankBoost = (rank: number): number => (rank ? BALANCE.skill.boosts[
 export const bonus = (state: { shared: Shared }, effect: Effect): number =>
   state.shared.charms.reduce((sum, c) => sum + (CHARMS[c.id]!.effects[effect] ?? 0), 0)
 
+/** What the hearts of a friend are worth. A full row is a feast and counts for more. */
+export const heartPower = ({ hearts }: Pick<BaseState, 'hearts'>, friend: Friend): number =>
+  hearts[friend] + (hearts[friend] >= BALANCE.maxHearts ? BALANCE.feastHearts : 0)
+
 /** How fast or strong an animal is in a trade, all things together. */
 export function workSpeed(state: BaseState, beaver: Beaver, trade: Trade): number {
   const tier = 1 + BALANCE.speedPerTier * (beaver.tier - 1)
-  const village = 1 + BALANCE.villageSpeedPerHeart * state.hearts.village + bonus(state, 'work')
+  const village = 1 + BALANCE.villageSpeedPerHeart * heartPower(state, 'village') + bonus(state, 'work')
   const own = (beaver.job === trade ? BALANCE.tradeBonus : 1) * (TALENTS[beaver.species][trade] ?? 1)
   return tier * village * own * (1 + rankBoost(rankOf(beaver.practice[trade] ?? 0)) + state.shared.guilds[trade] * BALANCE.guild.perLevel)
 }
@@ -48,7 +52,7 @@ export const oreSeconds = (ore: Ore, practice = 0): number =>
   BALANCE.mineSeconds[ore] * (1 + BALANCE.slowPerMissingRank * Math.max(0, BALANCE.oreRank[ore] - rankOf(practice)))
 
 export const defence = (state: BaseState): number =>
-  1 + BALANCE.defencePerHeart * state.hearts.walrus + (state.link?.kind === 'road' ? BALANCE.outpost.roadDefence : 0)
+  1 + BALANCE.defencePerHeart * heartPower(state, 'walrus') + (state.link?.kind === 'road' ? BALANCE.outpost.roadDefence : 0)
 
 /** Mutates the beaver. */
 export function practise(beaver: Beaver, trade: Trade, amount: number): void {

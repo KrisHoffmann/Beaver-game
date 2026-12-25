@@ -58,7 +58,7 @@ export function village(realm: Realm, state: BaseState): string {
   const friends = state.place === 'valley' && otterHere(state)
     ? `<button class="card tap" data-act="open:otter">${pic('otter', 'big')}<div><h3>Olive</h3><p>Fisher of the lake</p></div></button>`
     : state.place === 'snow' ? `<button class="card tap" data-act="open:walrus">${pic('walrus', 'big')}<div><h3>Wally</h3><p>Clam diver</p></div></button>` : ''
-  return title(PLACE_WORDS[state.place].name, `${state.beavers.length} animals${young ? `, ${young} still young` : ''}. Every heart makes everybody work faster, for good.`) + gift(realm.places.valley, 'village') + charmList(state) +
+  return title(PLACE_WORDS[state.place].name, `${state.beavers.length} animals${young ? `, ${young} still young` : ''}. Every heart makes everybody work faster, until you beat the next chief in the valley.`) + gift(realm.places.valley, 'village') + charmList(state) +
     `<button class="card tap" data-act="open:guild:helper">${pic('beaver-helper-1-1', 'big')}<div><h3>Helpers</h3><p>Do a bit of everything, until a guild needs them</p></div><span class="more">${helpers.length}</span></button>` + guilds.join('') + (guests.length ? `<h3 class="part">Friends on loan</h3>${guests.map(member).join('')}` : '') + friends
 }
 

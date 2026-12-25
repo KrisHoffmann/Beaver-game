@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { newBase, type BaseState } from './base'
-import { markRock, moveBuilding, placeBuilding } from './build'
+import { markRock, moveBuilding, placeBuilding, repairBuildings } from './build'
 import { CHARMS, drawCards } from './charms'
 import { LANDS, veinAt } from './lands'
 import { COLS, tileIndex } from './map'
@@ -190,7 +190,7 @@ describe('damage', () => {
     expect(lost.report).toMatchObject({ won: false })
     expect(lost.buildings.filter((b) => b.site?.repair)).toHaveLength(lost.report!.damaged)
     expect(lost.report!.damaged).toBeGreaterThan(0)
-    const fixed = play({ ...lost, beavers: base.beavers }, 90)
+    const fixed = play(repairBuildings({ ...lost, beavers: base.beavers, stock: { ...lost.stock, log: 50, stone: 50 } }, null), 90)
     expect(fixed.buildings.every((b) => !b.site)).toBe(true)
     expect(fixed.buildings.map((b) => b.level)).toEqual(base.buildings.map((b) => b.level))
     expect(moveBuilding(fixed, 100, t(16, 17)).buildings.find((b) => b.id === 100)?.x).toBe(16)

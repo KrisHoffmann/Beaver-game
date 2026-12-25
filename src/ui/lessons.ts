@@ -60,8 +60,8 @@ export function lessonsFor(state: BaseState): Lesson[] {
     { pic: 'dig', name: 'Dig two canals', why: 'From nursery to sawmill, and from sawmill to barn. Goods float there by themselves.', done: Boolean(mill) && !lack, act: 'mode:dig', label: 'Dig' },
     { pic: 'lodge2', name: 'Upgrade a lodge', why: 'The family grows, and more animals get more done. Tap a lodge to upgrade it.', done: has('lodge', 2), act: 'close', label: 'Show me' },
     { pic: 'tower1', name: 'Keep watch', why: 'Foxes want the goods in your barn. A watchtower near the barn or a guard chases them off.', done: hasWatch(state), act: 'open:build', label: 'Build' },
-    { pic: 'wall', name: 'Build walls', why: 'Foxes must bite through walls or walk around them, right past your watchtower. Scroll down under Build for fences, walls and gates. Your animals can walk through gates.', done: hasWalls(state), act: 'open:build', label: 'Build' },
-    { pic: 'raider-valley-0', name: 'Survive a night', why: 'You choose when: tap Night. Winning earns goods, and a higher dam needs nights survived. If you lose, your village stays.', done: state.nights > 0, act: 'open:night', label: 'Night' },
+    { pic: 'wall', name: 'Build walls', why: 'Raiders must bite through walls or walk around them, right past your watchtower. Foxes want the barn, but later boars come for your farms and badgers for your towers. Scroll down under Build for fences, walls and gates. Your animals can walk through gates.', done: hasWalls(state), act: 'open:build', label: 'Build' },
+    { pic: 'raider-valley-0', name: 'Survive a night', why: 'You choose when: tap Night. Winning earns goods, and a higher dam needs nights survived. What raiders break, you can repair.', done: state.nights > 0, act: 'open:night', label: 'Night' },
     { pic: 'dam', name: 'Raise the dam', why: 'More green land, more buildings, and somebody new to meet.', done: state.damLevel > 1, act: 'open:dam', label: 'Dam' },
   ]
 }

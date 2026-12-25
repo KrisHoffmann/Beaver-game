@@ -3,6 +3,7 @@ import { covers, type BaseState } from './base'
 import { BARRIERS, BUILDINGS } from './catalog'
 import { GOODS } from './goods'
 import { tileIndex, type Tile } from './map'
+import { TRAITS, targets, type RaiderKind } from './pack'
 import { RAIDERS, type Fox, type Raid } from './raid'
 import { bonus } from './village'
 import { beside, findPath, stride } from './walk'
@@ -10,20 +11,39 @@ import { beside, findPath, stride } from './walk'
 const R = BALANCE.raid
 
 /** How raiders behave. Foxes, cave crawlers and wolves all work the same way. */
-export function route(draft: BaseState, from: Tile): Tile[] {
-  const barns = draft.buildings.filter((b) => b.kind === 'barn' && b.level > 0)
-  return findPath(draft, from, (t) => barns.some((b) => beside(b, BUILDINGS.barn.size, t)), true) ?? []
+export function route(draft: BaseState, from: Tile, kind: RaiderKind = 'thief'): Tile[] {
+  const wanted = targets(draft, kind)
+  return wanted.length ? (findPath(draft, from, (t) => wanted.some((b) => beside(b, BUILDINGS[b.kind].size, t)), true) ?? []) : []
+}
+const wayHome = (draft: BaseState, fox: Fox): Tile[] => findPath(draft, fox, (t) => t.x === fox.den.x && t.y === fox.den.y, true) ?? []
+
+/** Boars and badgers break one building and leave. If somebody was first, they look for another. */
+function smash(draft: BaseState, raid: Raid, fox: Fox, seconds: number): void {
+  const at = { x: Math.round(fox.x), y: Math.round(fox.y) }
+  const target = targets(draft, fox.kind).find((b) => beside(b, BUILDINGS[b.kind].size, at))
+  if (target) {
+    fox.work += seconds
+    if (fox.work < R.smashSeconds + R.smashSecondsPerLevel * target.level) return
+    target.site = { done: 0, trips: 2, repair: true, owed: true }
+    raid.smashed++
+  }
+  fox.work = 0
+  fox.path = target ? [] : route(draft, fox, fox.kind)
+  if (fox.path.length) return void (fox.phase = 'in')
+  fox.phase = 'out'
+  fox.path = wayHome(draft, fox)
 }
 
 export function stepFox(draft: BaseState, raid: Raid, fox: Fox, seconds: number): void {
   if (fox.phase === 'steal') {
+    if (fox.kind !== 'thief') return smash(draft, raid, fox, seconds)
     fox.work += seconds
     if (fox.work < R.stealSeconds) return
     fox.loot = grab(draft, fox.chief ? R.loot * 3 : R.loot)
     if (fox.loot) raid.stolen[fox.loot.good] = (raid.stolen[fox.loot.good] ?? 0) + fox.loot.count
     fox.phase = 'out'
     fox.work = 0
-    fox.path = findPath(draft, fox, (t) => t.x === fox.den.x && t.y === fox.den.y, true) ?? []
+    fox.path = wayHome(draft, fox)
     return
   }
   const next = fox.path[0]
@@ -40,7 +60,7 @@ export function stepFox(draft: BaseState, raid: Raid, fox: Fox, seconds: number)
     fox.work += seconds
     if (fox.work < R.biteSeconds) return
     fox.work = 0
-    raid.bites[index] = (raid.bites[index] ?? 0) + (fox.chief ? 3 : 1)
+    raid.bites[index] = (raid.bites[index] ?? 0) + (fox.chief ? 3 : TRAITS[fox.kind].bite)
     if (raid.bites[index]! < strength * (1 + bonus(draft, 'wall'))) return
     draft.decor[index] = null
     delete raid.bites[index]
@@ -48,11 +68,11 @@ export function stepFox(draft: BaseState, raid: Raid, fox: Fox, seconds: number)
   }
   // The player built something in the way: look for another route.
   if (draft.buildings.some((b) => covers(b, next))) {
-    fox.path = fox.phase === 'in' ? route(draft, fox) : (findPath(draft, fox, (t) => t.x === fox.den.x && t.y === fox.den.y, true) ?? [])
+    fox.path = fox.phase === 'in' ? route(draft, fox, fox.kind) : wayHome(draft, fox)
     return
   }
   const swims = draft.canals[tileIndex({ x: Math.round(fox.x), y: Math.round(fox.y) })]
-  if (stride(fox, next, R.speed * RAIDERS[draft.place].speed * (swims ? R.swimSpeed : 1) * (fox.chief ? 0.8 : 1) * seconds)) fox.path.shift()
+  if (stride(fox, next, R.speed * RAIDERS[draft.place].speed * TRAITS[fox.kind].speed * (swims ? R.swimSpeed : 1) * (fox.chief ? 0.8 : 1) * seconds)) fox.path.shift()
 }
 
 /** Foxes take whatever there is most of. */

@@ -94,3 +94,22 @@ export function finishSite(draft: BaseState, building: Building): void {
     }
   }
 }
+
+/** What it takes to fix a broken building. */
+export function repairCost(building: Building): Amounts {
+  const paid = Object.values(BUILDINGS[building.kind].costs[building.level - 1] ?? {}).reduce((sum, n) => sum + n, 0)
+  const part = Math.ceil(paid * BALANCE.repairShare)
+  return { log: part, stone: part }
+}
+export const broken = (state: BaseState): Building[] => state.buildings.filter((b) => b.site?.owed)
+
+/** Pay for the repair of one building, or of as many as possible. Animals do the work. */
+export function repairBuildings(state: BaseState, id: number | null): BaseState {
+  let next = state
+  for (const { id: one } of broken(state)) {
+    const b = next.buildings.find((o) => o.id === one)!
+    if ((id !== null && one !== id) || !canPay(next, repairCost(b))) continue
+    next = { ...pay(next, repairCost(b)), buildings: next.buildings.map((o) => (o === b ? { ...o, site: { done: 0, trips: b.site!.trips, repair: true } } : o)) }
+  }
+  return next
+}

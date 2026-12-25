@@ -1,7 +1,7 @@
 import { sfx } from '../sfx'
 import { otterHere, raiseDam, type BaseState } from '../sim/base'
 import { assignJob, type Job } from '../sim/beaver'
-import { upgradeBuilding } from '../sim/build'
+import { repairBuildings, upgradeBuilding } from '../sim/build'
 import type { BuildingKind, DecorKind } from '../sim/catalog'
 import type { Dish, Friend, Good } from '../sim/goods'
 import { collectDish, cook, feed } from '../sim/kitchen'
@@ -214,11 +214,10 @@ export class Game {
       case 'found': return this.travel(goTo(found(this.realm, detail as Outpost, Date.now()), detail as PlaceId)), this.ui.open('lessons')
       case 'tunnel': return void (this.changeAll(digTunnel(this.realm, detail as Outpost)) && sfx.great())
       case 'road': return void (this.changeAll(buildRoad(this.realm)) && sfx.great())
-      case 'flow': {
-        const outpost = this.realm.places[detail as Outpost]
-        if (outpost) this.change(setFlow(outpost, extra as Good))
+      case 'flow': return void (this.realm.places[detail as Outpost] && this.change(setFlow(this.realm.places[detail as Outpost]!, extra as Good)))
+      case 'repair':
+        if (this.change(repairBuildings(this.base, detail === 'all' ? null : Number(detail)))) sfx.good()
         return
-      }
       case 'mourn':
         this.changeAll({ ...this.realm, fallen: null })
         return this.ui.dismiss()

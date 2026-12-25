@@ -76,7 +76,7 @@ describe('machines', () => {
     let state = chain()
     state.buildings.push({ ...state.buildings[3]!, id: 200, kind: 'berries', x: 15, y: 18 })
     state = dig({ ...state, stock: { ...state.stock, plank: storageCap(state) } }, t(15, 18), t(17, 18))
-    expect(play(state, 60).stock).toMatchObject({ plank: 60, berry: expect.any(Number) })
+    expect(play(state, 60).stock).toMatchObject({ plank: BALANCE.barnSpace[0]!, berry: expect.any(Number) })
     expect(play(state, 60).stock.berry).toBeGreaterThan(4)
   })
   it('let the otter fish only after it moved in', () => {
@@ -132,7 +132,7 @@ describe('dam', () => {
 
 describe('kitchen and friendship', () => {
   it('cooks from storage, and a favourite dish earns a heart', () => {
-    const open = machinesOnly(village({ fish: 3, berry: 4 }, [['kitchen', 14, 14]], 2))
+    const open = machinesOnly(village({ fish: BALANCE.recipes.pie.needs.fish, berry: BALANCE.recipes.pie.needs.berry! + 1 }, [['kitchen', 14, 14]], 2))
     const busy = cook(open, 'pie')
     expect(cook(busy, 'jam')).toBe(busy)
     const served = collectDish(play(busy, BALANCE.recipes.pie.seconds + 1))
@@ -181,6 +181,6 @@ describe('being away', () => {
     expect(Math.abs(advance(start, 150_000).stock.plank - live)).toBeLessThanOrEqual(3)
   })
   it('fills the barn at most', () => {
-    expect(advance(chain(), 86_400_000).stock.plank).toBe(60)
+    expect(advance(chain(), 86_400_000).stock.plank).toBe(BALANCE.barnSpace[0])
   })
 })

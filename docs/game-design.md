@@ -131,14 +131,18 @@ Recipes that mix biomes give a reason to go back.
 First real play: a new player reached dam level 3, then the maximum, within 28 minutes, with a level 1 barn and no night survived. The dam now has nine levels.
 
 - **No waiting times** (Kris' decision): you can always keep playing. Higher levels simply take more farming.
-- Measured in a real village: one connected tree farm at level 1 gives about 20 planks a minute; six farms gave 120. Planks never slow a good village down, so storage (barns), stone and ore set the pace.
+- Measured in a real village: one connected tree farm at level 1 gave about 20 planks a minute (six farms: 120), later halved. Planks never slow a good village down, so storage (barns), stone and ore set the pace.
 - Ore gets harder: stone, iron, gold, crystal take longer in that order, and iron, gold and crystal ask for miner rank 1, 2 and 3 (`mineSeconds`, `oreRank`). Six mole miners cut about 97 stone or 25 crystal a minute without experience, 115 and 38 with rank 3.
 - From level 3 on the dam also asks for nights survived (`damNights`).
 - `node scripts/watch-play.mjs` logs how the online villages grow, to tune this with real play.
 
 Raiders come from one side in the first night, two from night 2, three from night 5 (`src/sim/fronts.ts`). The sides are fixed per night, so the night screen and the small map show the tracks beforehand and a lost night can be prepared for.
 
-Dishes give hearts that help for good; there is no effect that runs out. Idea, not built: once all hearts are full, a dish gives a feast with a temporary bonus.
+Raiders in the valley want different things (`src/sim/pack.ts`), so one wall around the barn is not enough: foxes steal from the barn, boars (from night 3) break sawmills, farms and kitchens, badgers (from night 5) bite through walls quickly and break watchtowers. A broken building does nothing until the player pays for the repair in logs and stone; never in planks, because the sawmill may be the broken one. Homes are never attacked. Replayed on a real village with one level 2 tower: night 3 is won, night 5 one time in three; three level 2 towers win night 5 every time.
+
+Dishes give hearts, and a full row is a feast that counts for more. When a chief is beaten in the valley (every fifth night) all hearts start again, so the boosts never pile up for good.
+
+Second look at real play: everything in the barn was full for ten minutes, while the village waited for iron that was not being sent home. So farms give half of what they did (about 10 a minute at level 1), barns hold a third more, and the advice now says when the barn is full or which ore is missing.
 
 ## Learning the game (built 2026-12-25)
 

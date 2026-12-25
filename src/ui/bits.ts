@@ -31,6 +31,6 @@ const hearts = (count: number) =>
 /** Dishes always come from the kitchen in the valley. */
 export function gift(valley: BaseState, friend: Friend): string {
   const dish = FAVOURITE[friend]
-  if (valley.hearts[friend] >= BALANCE.maxHearts) return hearts(BALANCE.maxHearts)
+  if (valley.hearts[friend] >= BALANCE.maxHearts) return `${hearts(BALANCE.maxHearts)}<p class="wish">Feast! Full hearts give extra help, until you beat the next chief in the valley.</p>`
   return `<div class="gift">${hearts(valley.hearts[friend])}${button(`feed:${friend}`, `Share ${GOOD_NAMES[dish].toLowerCase()} ${pic(dish)}`, valley.stock[dish] > 0)}</div>`
 }

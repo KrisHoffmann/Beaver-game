@@ -116,7 +116,7 @@ function repair(draft: BaseState, beaver: Beaver): boolean {
 
 function build(draft: BaseState, beaver: Beaver): boolean {
   const site = draft.buildings.find((b) => {
-    if (!b.site) return false
+    if (!b.site || b.site.owed) return false
     const helpers = draft.beavers.filter((o) => o.task && 'site' in o.task && o.task.site === b.id).length
     return helpers < b.site.trips - b.site.done
   })
