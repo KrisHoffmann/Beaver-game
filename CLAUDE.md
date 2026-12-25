@@ -3,7 +3,7 @@
 A mobile base-building game (Clash of Clans meets Hay Day) with animals. You start as a beaver; your dam is the base you expand and defend. `beaver-game` is a working title.
 
 - `docs/game-design.md`: the concept, core loop, first playable version and open questions. **Read before designing or building a feature.** It separates Kris' decisions from proposals.
-- **Status:** playable prototype. Canals, sawmill, three dam levels, leaks, repair beaver with hut upgrades, saving and offline progress. Not built yet: raids, building placement, neighbours, sound, native builds.
+- **Status:** playable forest village. Canals shared by logs, planks, fish and berries, sawmill, kitchen cooking from storage, two animals with hearts (beaver Benny, otter Olive), three dam levels, leaks, saving, offline progress, sound. Not built yet: more animals and biomes, raids, building placement, native builds.
 
 Keep this file short: current rules and state only. Feature history and the "why" go in `docs/<topic>.md`, linked from here.
 
@@ -25,7 +25,9 @@ TypeScript, Phaser 4, Vite, Vitest. Planned: Capacitor for iOS/Android, with the
 ## Architecture
 
 - `src/sim/`: game rules as pure functions, `state in, state out`. No Phaser, no browser APIs, no `Date.now()` or `Math.random()`; pass time and randomness in. ESLint enforces this. It keeps rules testable and lets a server reuse them later.
-- `src/scenes/`: Phaser scenes. They draw state and pass input to the simulation; they contain no game rules.
+- `src/art/`: all illustrations as SVG code, with one shared outline colour. `src/scenes/textures.ts` renders them at screen sharpness.
+- `src/scenes/`: the Phaser world. It draws state and passes input to the simulation; it contains no game rules. `paint*.ts` paint large layers only when they change; the classes animate.
+- `src/ui/`: HTML interface on top of the canvas (counters, buttons, sheets). Buttons use `data-act`, handled in `BaseScene.act`.
 - `src/sim/balance.ts`: every tunable number (costs, rates, caps). No magic numbers elsewhere in the simulation.
 - `advance(state, now)` replays fixed steps for short gaps. For long absences it replays two minutes and scales up what the second minute earned, capped by storage.
 - Saves (`src/sim/save.ts`) have a version number. When `BaseState` changes, update the decoder and its test; when old saves would break, raise the version and migrate them. Changing the map can also affect old saves.
@@ -35,6 +37,7 @@ TypeScript, Phaser 4, Vite, Vitest. Planned: Capacitor for iOS/Android, with the
 - Code, comments, docs and commits in English.
 - Files at most 300 lines (ESLint enforces this). Split by responsibility.
 - Mobile-first, portrait, touch targets of at least 44 px.
+- Visual quality matters to Kris: new things get proper illustrations, animation and sound feedback, not placeholders.
 - No emoji as icons in the game; use proper art or SVG.
 - Player-facing text: put it in per-language files, with a check that languages stay in sync, as soon as a second language is added.
 - Every simulation rule gets a test.

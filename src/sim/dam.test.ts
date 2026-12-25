@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { advance } from './advance'
 import { hasWater, hutCost, newBase, upgradeHut, type BaseState } from './base'
 import { completePath, drawCanal, extendPath } from './canals'
+import { emptyStock } from './goods'
 import { DAM_ROW, HUT_TILE, tileIndex, type Tile } from './map'
 import { decodeSave, encodeSave } from './save'
 import { connections, missing } from './status'
@@ -30,8 +31,8 @@ describe('leaks and the repair beaver', () => {
     expect(done.beaver).toEqual(HUT_TILE)
   })
   it('works faster after a hut upgrade', () => {
-    const upgraded = upgradeHut({ ...leaking(), planks: 12 })
-    expect(upgraded).toMatchObject({ hutLevel: 2, planks: 0 })
+    const upgraded = upgradeHut({ ...leaking(), stock: { ...emptyStock(), plank: 12 } })
+    expect(upgraded).toMatchObject({ hutLevel: 2, stock: { plank: 0 } })
     expect(advance(upgraded, 7000).leaks).toHaveLength(0)
     expect(advance(leaking(), 7000).leaks).toHaveLength(1)
     expect(upgradeHut(leaking()).hutLevel).toBe(1)
@@ -68,8 +69,8 @@ describe('saving', () => {
     for (const bad of ['', '{', 'null', '{"version":99,"state":{}}', '{"version":1,"state":{}}']) {
       expect(decodeSave(bad, 0)).toBeNull()
     }
-    const odd = { ...newBase(0), planks: -5, damLevel: 40, updatedAt: 9e15 }
-    expect(decodeSave(encodeSave(odd), 1000)).toMatchObject({ planks: 0, damLevel: 3, updatedAt: 1000 })
+    const odd = { ...newBase(0), stock: { ...emptyStock(), plank: -5 }, damLevel: 40, updatedAt: 9e15 }
+    expect(decodeSave(encodeSave(odd), 1000)).toMatchObject({ stock: { plank: 0 }, damLevel: 3, updatedAt: 1000 })
   })
 })
 
@@ -80,14 +81,14 @@ describe('being away', () => {
     let live = start
     for (let now = 30_000; now <= 150_000; now += 30_000) live = advance(live, now)
     const away = advance(start, 150_000)
-    expect(live.planks).toBeLessThan(60)
-    expect(Math.abs(away.planks - live.planks)).toBeLessThanOrEqual(2)
+    expect(live.stock.plank).toBeLessThan(60)
+    expect(Math.abs(away.stock.plank - live.stock.plank)).toBeLessThanOrEqual(2)
     expect(away.updatedAt).toBe(150_000)
   })
   it('fills storage at most, and earns nothing without canals', () => {
     const day = 24 * 3600 * 1000
-    expect(advance(working(), day).planks).toBe(60)
-    expect(advance(newBase(0), day)).toMatchObject({ planks: 0, logs: 0 })
+    expect(advance(working(), day).stock.plank).toBe(60)
+    expect(advance(newBase(0), day)).toMatchObject({ stock: { plank: 0, log: 0 } })
     expect(advance(working(), day).canals[tileIndex(t(1, 6))]).not.toBeNull()
   })
 })

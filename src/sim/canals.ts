@@ -1,5 +1,5 @@
 import type { BaseState } from './base'
-import { DIRS, buildingAt, canDig, dirBetween, machineAt, neighbour, opposite, tileIndex, type Tile } from './map'
+import { DIRS, buildingAt, canDig, dirBetween, isSource, machineAt, neighbour, opposite, tileIndex, type Tile } from './map'
 
 const usable = (tile: Tile): boolean => canDig(tile) || machineAt(tile) !== null
 const same = (a: Tile, b: Tile): boolean => a.x === b.x && a.y === b.y
@@ -34,13 +34,15 @@ export function extendPath(path: readonly Tile[], target: Tile): Tile[] {
 
 /**
  * Turn a drag into what the player most likely meant:
- * - drawn backwards (from the storage, or into the trees): flip it;
+ * - drawn backwards (from the storage, or into a source such as the trees): flip it;
  * - started right beside a machine that makes something: connect to it;
  * - ended right beside a machine that takes something: connect to it.
  */
 export function completePath(state: BaseState, drawn: readonly Tile[]): Tile[] {
   if (drawn.length < 2) return [...drawn]
-  const backwards = machineAt(drawn[0]!) === 'storage' || machineAt(drawn[drawn.length - 1]!) === 'trees'
+  const first = machineAt(drawn[0]!)
+  const last = machineAt(drawn[drawn.length - 1]!)
+  const backwards = first === 'storage' || (isSource(last) && !isSource(first))
   const path = backwards ? [...drawn].reverse() : [...drawn]
 
   const beside = (tile: Tile, kinds: (string | null)[]): Tile | undefined => {
@@ -51,7 +53,7 @@ export function completePath(state: BaseState, drawn: readonly Tile[]): Tile[] {
     // Between two machines the intention is unclear, so leave the drag as it is.
     return found.length === 1 ? found[0] : undefined
   }
-  const source = beside(path[0]!, ['trees', 'sawmill'])
+  const source = beside(path[0]!, ['trees', 'berries', 'otter', 'sawmill'])
   if (source) path.unshift(source)
   const target = beside(path[path.length - 1]!, ['sawmill', 'storage'])
   if (target) path.push(target)

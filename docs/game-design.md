@@ -68,21 +68,28 @@ Steps 1, 2, 3 and 5 are built as a prototype (2026-12-24). Building placement an
 
 Leave out for now: accounts, multiplayer, purchases, neighbours, seasons.
 
-## Direction after the first playtest (proposal, 2026-12-24)
+## Direction: a village where animals move in (chosen by Kris, 2026-12-25)
 
-Kris' feedback: digging works, but the setup alone lacks pleasure and depth; it needs cute characters. He likes the beaver base builder and floated an animal zoo.
+Animals are the reason to build. Each new animal brings a resource, and resources combine into products, as in Hay Day.
 
-**Proposal: a beaver village where animals move in.** Canals stay as the infrastructure, the animals become the reason to build.
+- **Canals only carry raw goods and simple products.** Everything can share one canal: machines take what they need and let the rest float through. A full shelf never blocks a canal; the surplus is lost.
+- **Combining happens in the kitchen, straight from storage.** New products add recipes, not canals. This keeps the map from getting tangled.
+- **Hearts:** an animal's favourite dish earns a heart, and each heart makes that animal help a little better.
 
-- **Habitats attract animals.** An otter wants deep water and fish, frogs want lily pads, a heron wants quiet shallows. The pond and canals you shape decide who comes. This is the zoo idea without cages.
-- **Residents are characters.** Each has a home, visible daily life, a wish and a small story. Tap them, feed them, decorate for them.
-- **Residents change the machine.** The otter speeds up canals, the mole tunnels under a canal, the woodpecker harvests. Collecting animals and improving the factory become one goal.
-- **Wishes give direction.** "The otter wants a fish pie" means designing a new chain: fish + berries > kitchen. Like Hay Day orders, but from someone you know.
-- **Raids threaten residents' homes**, so defending matters emotionally.
+Built as the first test: Olive the otter (fish), berries, kitchen (fish pie, berry jam), hearts for Benny and Olive.
 
-Considered: a pure zoo (loses the dam and automation that set this apart) and a heavier factory (deep, but less cosy and harder on a phone).
+### Biomes (proposal, Kris likes the idea)
 
-First test: one otter who moves in when the pond is deep enough, has one wish that needs a new chain, and speeds up canals as a resident.
+Each biome is its own small map with a pond, two or three resources and its own animals. All biomes share one storage.
+
+| Biome | Animals | Resources | Twist |
+|---|---|---|---|
+| Forest pond (built) | beaver, otter | wood, fish, berries | leaks |
+| Marsh | frogs, heron | reeds, lily pads, clay | shallow, winding canals |
+| Mountain stream | goat, marmot | stone, herbs, ice | fast water, frozen canals |
+| Coast | seal, crab | salt, shells, seaweed | tides |
+
+Recipes that mix biomes give a reason to go back.
 
 ## Risks
 

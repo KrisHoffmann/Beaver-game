@@ -1,4 +1,4 @@
-export type BuildingKind = 'trees' | 'sawmill' | 'storage' | 'hut'
+export type BuildingKind = 'trees' | 'berries' | 'otter' | 'sawmill' | 'storage' | 'kitchen' | 'hut'
 export interface Tile {
   x: number
   y: number
@@ -8,13 +8,13 @@ export interface Tile {
 export const DAM_ROW = 3
 
 const GROUND = [
-  '...B....',
+  '...B...O',
   '.T..R...',
   '....R.H.',
-  '..RR....',
+  '..RR...K',
   '.S......',
   '......T.',
-  '...R....',
+  '.F.R....',
   '.....S..',
   '.T......',
 ]
@@ -22,7 +22,15 @@ const GROUND = [
 export const COLS = 8
 export const ROWS = DAM_ROW + 1 + GROUND.length
 
-const KINDS: Record<string, BuildingKind> = { T: 'trees', S: 'sawmill', H: 'storage', B: 'hut' }
+const KINDS: Record<string, BuildingKind> = {
+  T: 'trees',
+  F: 'berries',
+  O: 'otter',
+  S: 'sawmill',
+  H: 'storage',
+  K: 'kitchen',
+  B: 'hut',
+}
 
 export const tileIndex = ({ x, y }: Tile): number => y * COLS + x
 export const tileAt = (index: number): Tile => ({ x: index % COLS, y: Math.floor(index / COLS) })
@@ -36,10 +44,13 @@ export function buildingAt(tile: Tile): BuildingKind | null {
 }
 
 export const isRock = (tile: Tile): boolean => symbol(tile) === 'R'
-/** Buildings that canals can connect to. */
+export const isSource = (kind: BuildingKind | null): boolean =>
+  kind === 'trees' || kind === 'berries' || kind === 'otter'
+
+/** Buildings that canals can connect to. The kitchen works straight from storage. */
 export function machineAt(tile: Tile): BuildingKind | null {
   const kind = buildingAt(tile)
-  return kind === 'hut' ? null : kind
+  return kind === 'hut' || kind === 'kitchen' ? null : kind
 }
 
 export const canDig = (tile: Tile): boolean => symbol(tile) === '.'

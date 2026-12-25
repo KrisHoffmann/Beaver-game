@@ -1,15 +1,23 @@
 import '@fontsource/fredoka/latin-600.css'
 import * as Phaser from 'phaser'
 import { BaseScene } from './scenes/BaseScene'
-import { HEIGHT, RES, WIDTH } from './scenes/view'
+import { renderArt } from './scenes/textures'
+import { RES, TILE } from './scenes/view'
 
-// Canvas text needs the font to be loaded first; without it, the system font is used.
-await document.fonts.load('600 16px Fredoka').catch(() => [])
+const stage = document.getElementById('stage')!
+const size = () => ({ width: Math.round(stage.clientWidth * RES), height: Math.round(stage.clientHeight * RES) })
+const zoom = Math.min(1.5, stage.clientWidth / (8 * TILE))
 
-new Phaser.Game({
+const art = await renderArt(RES * zoom)
+const game = new Phaser.Game({
   type: Phaser.AUTO,
   parent: 'game',
-  backgroundColor: '#f7e3b5',
-  scale: { mode: Phaser.Scale.FIT, autoCenter: Phaser.Scale.CENTER_BOTH, width: WIDTH * RES, height: HEIGHT * RES },
-  scene: [BaseScene],
+  backgroundColor: '#2f7a4c',
+  scale: { mode: Phaser.Scale.NONE, zoom: 1 / RES, ...size() },
+  scene: new BaseScene(art),
 })
+
+new ResizeObserver(() => {
+  const { width, height } = size()
+  if (width > 0 && height > 0 && game.isBooted) game.scale.resize(width, height)
+}).observe(stage)

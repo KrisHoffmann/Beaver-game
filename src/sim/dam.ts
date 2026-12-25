@@ -40,7 +40,8 @@ function moveBeaver(draft: BaseState, seconds: number): void {
   beaver.y = goal.y
   if (!leak) return
   leak.repaired += seconds
-  if (leak.repaired >= (BALANCE.repairSeconds[draft.hutLevel - 1] ?? 1)) {
+  const needed = BALANCE.repairSeconds[draft.hutLevel - 1] ?? 1
+  if (leak.repaired >= needed * (1 - BALANCE.beaverRepairPerHeart * draft.hearts.beaver)) {
     draft.leaks = draft.leaks.filter((l) => l !== leak)
   }
 }

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { advance } from './advance'
 import { BALANCE } from './balance'
-import { canRaiseDam, hasWater, newBase, raiseDam, type BaseState } from './base'
+import { hasWater, newBase, raiseDam, type BaseState } from './base'
 import { drawCanal, extendPath, removeCanal } from './canals'
 import { tileIndex, type Tile } from './map'
 
@@ -11,6 +11,7 @@ const drag = (...points: Tile[]): Tile[] => points.reduce<Tile[]>(extendPath, []
 // Trees (1,5) > sawmill (1,8) > storage (6,6), all within reach of dam level 1.
 const toSaw = drag(t(1, 5), t(1, 8))
 const toStorage = drag(t(1, 8), t(6, 8), t(6, 6))
+const withPlanks = (state: BaseState, plank: number): BaseState => ({ ...state, stock: { ...state.stock, plank } })
 const connected = (): BaseState => drawCanal(drawCanal(newBase(0), toSaw), toStorage)
 
 describe('dragging a path', () => {
@@ -49,8 +50,8 @@ describe('canals', () => {
 describe('production', () => {
   it('turns logs into stored planks', () => {
     const state = advance(connected(), 60_000)
-    expect(state.planks).toBeGreaterThan(5)
-    expect(state.logs).toBe(0)
+    expect(state.stock.plank).toBeGreaterThan(5)
+    expect(state.stock.log).toBe(0)
   })
   it('does not depend on the frame rate', () => {
     let ticked = connected()
@@ -60,11 +61,11 @@ describe('production', () => {
   it('pauses safely when nothing is connected', () => {
     const state = advance(newBase(0), 60_000)
     expect(state.buildings.find((b) => b.kind === 'trees')?.output).toBe(BALANCE.outputBuffer)
-    expect(state.planks + state.logs).toBe(0)
+    expect(state.stock.plank + state.stock.log).toBe(0)
   })
   it('never exceeds the storage cap', () => {
-    const state = advance({ ...connected(), planks: BALANCE.storageCap }, 60_000)
-    expect(state.planks).toBe(BALANCE.storageCap)
+    const state = advance(withPlanks(connected(), BALANCE.storageCap), 60_000)
+    expect(state.stock.plank).toBe(BALANCE.storageCap)
   })
   it('ignores a clock that moves backwards', () => {
     const state = newBase(5000)
@@ -76,21 +77,20 @@ describe('dam', () => {
   it('spends planks and brings water further', () => {
     const poor = newBase(0)
     expect(raiseDam(poor)).toBe(poor)
-    const raised = raiseDam({ ...poor, planks: 10 })
-    expect(raised).toMatchObject({ damLevel: 2, planks: 2 })
+    const raised = raiseDam(withPlanks(poor, 10))
+    expect(raised).toMatchObject({ damLevel: 2, stock: { plank: 2 } })
     expect(hasWater(poor, t(6, 9))).toBe(false)
     expect(hasWater(raised, t(6, 9))).toBe(true)
   })
   it('wakes the second tree farm, whose logs pay for level 3', () => {
-    let state = raiseDam({ ...connected(), planks: 8 })
+    let state = raiseDam(withPlanks(connected(), 8))
     state = drawCanal(state, drag(t(6, 9), t(6, 8)))
     for (let now = 60_000; now <= 180_000; now += 60_000) state = advance(state, now)
-    expect(canRaiseDam(state)).toBe(true)
-    expect(raiseDam(state).damLevel).toBe(3)
+        expect(raiseDam(state).damLevel).toBe(3)
   })
   it('has costs that fit in storage', () => {
     for (const cost of BALANCE.damCosts) {
-      expect(Math.max(cost.planks, cost.logs)).toBeLessThanOrEqual(BALANCE.storageCap)
+      expect(Math.max(...Object.values(cost))).toBeLessThanOrEqual(BALANCE.storageCap)
     }
   })
 })

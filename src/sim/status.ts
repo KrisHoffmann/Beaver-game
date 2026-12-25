@@ -1,15 +1,19 @@
-import { hasWater, type BaseState, type Building, type ItemKind } from './base'
+import { isActive, type BaseState, type Building } from './base'
+import { RAW_GOODS, type RawGood } from './goods'
 import { DIRS, canDig, neighbour, opposite, tileIndex, type Dir } from './map'
 
 export interface Recipe {
-  takes: ItemKind[]
-  makes: ItemKind[]
+  takes: readonly RawGood[]
+  makes: readonly RawGood[]
 }
 
 export const RECIPES: Record<Building['kind'], Recipe> = {
   trees: { takes: [], makes: ['log'] },
+  berries: { takes: [], makes: ['berry'] },
+  otter: { takes: [], makes: ['fish'] },
   sawmill: { takes: ['log'], makes: ['plank'] },
-  storage: { takes: ['log', 'plank'], makes: [] },
+  storage: { takes: RAW_GOODS, makes: [] },
+  kitchen: { takes: [], makes: [] },
   hut: { takes: [], makes: [] },
 }
 
@@ -25,9 +29,9 @@ export function connections(state: BaseState, building: Building): { in: Dir[]; 
   return result
 }
 
-/** What a watered building is missing, so the player can see why nothing happens. */
+/** What a working building is missing, so the player can see why nothing happens. */
 export function missing(state: BaseState, building: Building): 'in' | 'out' | null {
-  if (!hasWater(state, building.tile)) return null
+  if (!isActive(state, building)) return null
   const { takes, makes } = RECIPES[building.kind]
   const linked = connections(state, building)
   if (takes.length > 0 && linked.in.length === 0) return 'in'
