@@ -2,9 +2,10 @@ import js from '@eslint/js'
 import tseslint from 'typescript-eslint'
 
 export default tseslint.config(
-  { ignores: ['dist', 'node_modules', 'plans', 'android', 'ios'] },
+  { ignores: ['dist', 'node_modules', 'plans', 'android', 'ios', '.claude'] },
   js.configs.recommended,
   ...tseslint.configs.recommended,
+  { files: ['scripts/**'], languageOptions: { globals: { console: 'readonly', process: 'readonly', URL: 'readonly' } } },
   { rules: { 'max-lines': ['error', { max: 300 }] } },
   {
     // The simulation must stay pure: no engine, no browser, no hidden clock or randomness.
