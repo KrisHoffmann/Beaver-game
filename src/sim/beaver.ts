@@ -3,8 +3,8 @@ import type { Good } from './goods'
 import type { Tile } from './map'
 
 /** Helpers do a bit of everything; the others are faster at their own trade. */
-export type Job = 'helper' | 'builder' | 'lumberjack' | 'miner'
-export const JOBS: readonly Job[] = ['helper', 'builder', 'lumberjack', 'miner']
+export type Job = 'helper' | 'builder' | 'lumberjack' | 'miner' | 'guard'
+export const JOBS: readonly Job[] = ['helper', 'builder', 'lumberjack', 'miner', 'guard']
 
 export type Task =
   | { kind: 'chop' | 'mine'; at: Tile }

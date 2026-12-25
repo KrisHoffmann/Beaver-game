@@ -1,0 +1,114 @@
+import { describe, expect, it } from 'vitest'
+import { advance } from './advance'
+import type { BaseState } from './base'
+import { BARRIERS } from './catalog'
+import { tileIndex } from './map'
+import { chiefComes, packSize, rewardFor, startRaid } from './raid'
+import { decodeSave, encodeSave } from './save'
+import { play, t, village } from './testkit'
+import { findPath } from './walk'
+
+const goods = { log: 40, plank: 30, stone: 30 }
+/** A village the foxes know about. */
+const ready = (extra: Parameters<typeof village>[1] = [], guard = false): BaseState => {
+  const base = village(goods, extra)
+  return {
+    ...base,
+    buildings: base.buildings.map((b) => (b.id === 1 ? { ...b, level: 2 } : b)),
+    beavers: base.beavers.map((b) => ({ ...b, job: guard ? ('guard' as const) : ('helper' as const), rest: 0 })),
+  }
+}
+const towers: Parameters<typeof village>[1] = [['tower', 20, 16, 3], ['tower', 23, 16, 3], ['tower', 20, 13, 3]]
+
+describe('a night', () => {
+  it('starts only when foxes know the village, and only once', () => {
+    const young = village(goods)
+    expect(startRaid(young)).toBe(young)
+    const night = startRaid(ready())
+    expect(night.raid).toMatchObject({ waiting: 2, total: 2 })
+    expect(startRaid(night)).toBe(night)
+  })
+  it('without defence costs goods, but never progress', () => {
+    const { report, stock, nights, raid, buildings } = play(startRaid(ready()), 90)
+    expect(raid).toBeNull()
+    expect(report).toMatchObject({ won: false, chased: 0, total: 2 })
+    expect(Object.values(report!.stolen).reduce((a, b) => a + b, 0)).toBe(12)
+    expect(stock.log).toBeLessThan(40)
+    expect(nights).toBe(0)
+    expect(buildings).toHaveLength(3)
+  })
+  it('is won by towers, and rewarded', () => {
+    const { report, nights, stock } = play(startRaid({ ...ready(towers), beavers: [] }), 90)
+    expect(report).toMatchObject({ won: true, chased: 2 })
+    expect(nights).toBe(1)
+    expect(stock).toMatchObject({ log: 40, plank: 36, stone: 38 })
+  })
+  it('can be won by a guard in the first night', () => {
+    expect(play(startRaid(ready([], true)), 90).report?.chased).toBeGreaterThan(0)
+  })
+  it('gets harder, with a chief every fifth night', () => {
+    expect(packSize(6)).toBeGreaterThan(packSize(0))
+    expect([3, 4, 5].map(chiefComes)).toEqual([false, true, false])
+    expect(rewardFor(4).stone).toBeGreaterThan(rewardFor(0).stone!)
+    expect(play({ ...startRaid({ ...ready(towers), nights: 14 }) }, 150).report?.chased).toBeLessThan(16)
+  })
+  it('gives stolen goods back when the thief is caught', () => {
+    const night = play(startRaid(ready()), 0)
+    const fox = { id: 900, chief: false, health: 0, full: 5, den: t(0, 20), x: 5, y: 20, path: [t(4, 20)], phase: 'out' as const, work: 0, loot: { good: 'log' as const, count: 6 } }
+    const caught = { ...night, stock: { ...night.stock, log: 34 }, raid: { ...night.raid!, waiting: 0, total: 1, foxes: [fox], stolen: { log: 6 } } }
+    const after = play(caught, 1)
+    expect(after.stock.log).toBe(40)
+    expect(after.report).toMatchObject({ won: true, stolen: { log: 0 } })
+  })
+  it('never happens while the player is away', () => {
+    const away = advance(startRaid(ready()), 3_600_000)
+    expect(away.raid).toBeNull()
+    expect(away.report).toBeNull()
+    expect(away.stock.plank).toBe(30)
+  })
+  it('gives the same result at any frame rate', () => {
+    const start = startRaid(ready(towers, true))
+    let ticked = start
+    for (let now = 17; now < 20_000; now += 17) ticked = advance(ticked, now)
+    expect(advance(ticked, 20_000)).toEqual(advance(start, 20_000))
+  })
+  it('keeps count of nights in the save', () => {
+    expect(decodeSave(encodeSave({ ...ready(), nights: 7 }), 0)?.nights).toBe(7)
+  })
+})
+
+describe('walls', () => {
+  /** A ring around the barn at (21,14). */
+  const ring = (kind: 'fence' | 'wall', gateAt?: [number, number]): BaseState => {
+    const base = ready()
+    const decor = [...base.decor]
+    for (let x = 19; x <= 24; x++) for (let y = 12; y <= 17; y++) {
+      if (x === 19 || x === 24 || y === 12 || y === 17) decor[tileIndex(t(x, y))] = gateAt && x === gateAt[0] && y === gateAt[1] ? 'gate' : kind
+    }
+    return { ...base, decor }
+  }
+  const inside = (p: { x: number; y: number }) => p.x === 20 && p.y === 14
+  it('stop beavers, except at a gate', () => {
+    expect(findPath(ring('wall'), t(18, 14), inside)).toBeNull()
+    expect(findPath(ring('wall', [19, 15]), t(18, 14), inside)?.some((p) => p.x === 19 && p.y === 15)).toBe(true)
+  })
+  it('hold foxes up until they bite through', () => {
+    const at = (s: BaseState, seconds: number) => play(startRaid(s), seconds)
+    const broken = (s: BaseState, was: BaseState) => was.decor.filter((d, i) => d && !s.decor[i]).length
+    const fence = ring('fence')
+    expect(broken(at(fence, 90), fence)).toBeGreaterThan(0)
+    expect(BARRIERS.wall).toBeGreaterThan(BARRIERS.fence!)
+    const seconds = (s: BaseState) => {
+      let n = 0
+      for (let now = startRaid(s); now.raid && n < 150; n++) now = play(now, 1)
+      return n
+    }
+    expect(seconds(ring('wall'))).toBeGreaterThan(seconds(ready()) + 5)
+  })
+  it('make foxes look for an opening', () => {
+    const open = ring('wall')
+    open.decor[tileIndex(t(21, 17))] = null
+    const path = findPath(open, t(15, 14), inside, true)!
+    expect(path.some((p) => p.x === 21 && p.y === 17)).toBe(true)
+  })
+})

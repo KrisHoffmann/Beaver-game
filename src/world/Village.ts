@@ -4,8 +4,8 @@ import { goodModel } from '../models/nature'
 import { C } from '../models/palette'
 import { Vox } from '../models/voxel'
 import { isActive, type BaseState, type Building } from '../sim/base'
-import { BUILDINGS, type BuildingKind, type DecorKind } from '../sim/catalog'
-import { COLS, tileAt } from '../sim/map'
+import { BARRIERS, BUILDINGS, type BuildingKind, type DecorKind } from '../sim/catalog'
+import { COLS, DIRS, neighbour, tileAt, tileIndex } from '../sim/map'
 import type { Particles } from './Particles'
 import { BLOCK, blocks, calm } from './view'
 
@@ -15,9 +15,18 @@ export function buildingShape(kind: BuildingKind, level: number): BufferGeometry
   if (!shapes.has(key)) shapes.set(key, buildingModel(kind, level).mesh(BLOCK))
   return shapes.get(key)!
 }
-export function decorShape(kind: DecorKind): BufferGeometry {
-  if (!shapes.has(kind)) shapes.set(kind, decorModel(kind).mesh(BLOCK))
-  return shapes.get(kind)!
+export function decorShape(kind: DecorKind, links = 0): BufferGeometry {
+  const key = `${kind}:${links}`
+  if (!shapes.has(key)) shapes.set(key, decorModel(kind, links).mesh(BLOCK))
+  return shapes.get(key)!
+}
+/** On which sides of a barrier another one stands. */
+function linksOf(state: BaseState, index: number): number {
+  if (!BARRIERS[state.decor[index]!]) return 0
+  return DIRS.reduce<number>((bits, d) => {
+    const next = neighbour(tileAt(index), d)
+    return next.x >= 0 && next.x < COLS && BARRIERS[state.decor[tileIndex(next)]!] ? bits | (1 << d) : bits
+  }, 0)
 }
 
 /** Where smoke leaves the chimney, in blocks, per building and level. */
@@ -40,7 +49,7 @@ interface Shown {
 export class Village {
   readonly group = new Group()
   private readonly shown = new Map<number, Shown>()
-  private readonly decor = new Map<number, { kind: DecorKind; mesh: Mesh }>()
+  private readonly decor = new Map<number, { kind: DecorKind; links: number; mesh: Mesh }>()
   private readonly bladeShape = sawBlade().mesh(BLOCK, true)
   private readonly dish = new Mesh(new BufferGeometry(), blocks)
   /** Building that is being moved, and therefore shown as a ghost instead. */
@@ -131,27 +140,22 @@ export class Village {
   private updateDecor(state: BaseState): void {
     state.decor.forEach((kind, i) => {
       const old = this.decor.get(i)
-      if (old?.kind === kind || (!old && !kind)) return
+      const links = linksOf(state, i)
+      if ((old?.kind === kind && old.links === links) || (!old && !kind)) return
       if (old) this.group.remove(old.mesh)
       this.decor.delete(i)
-      if (!kind) return
-      const mesh = new Mesh(decorShape(kind), blocks)
       const { x, y } = tileAt(i)
+      if (!kind) {
+        if (state.raid) this.particles.burst(x + 0.5, 0.5, y + 0.5, [C.stone, C.wood, C.plank], 18, 2.4)
+        return
+      }
+      const mesh = new Mesh(decorShape(kind, links), blocks)
       mesh.position.set(x, kind === 'path' ? -0.055 : 0, y)
       mesh.castShadow = kind !== 'path'
       mesh.receiveShadow = true
       this.group.add(mesh)
-      this.decor.set(i, { kind, mesh })
+      this.decor.set(i, { kind, links, mesh })
     })
-    // Fences turn along with the fences beside them.
-    for (const [i, { kind, mesh }] of this.decor) {
-      if (kind !== 'fence') continue
-      const along = [i - 1, i + 1].some((n) => state.decor[n] === 'fence')
-      const down = !along && [i - COLS, i + COLS].some((n) => state.decor[n] === 'fence')
-      const { x, y } = tileAt(i)
-      mesh.rotation.y = down ? -Math.PI / 2 : 0
-      mesh.position.set(down ? x + 1 : x, 0, y)
-    }
   }
 
   /** A finished dish waits above the kitchen. */

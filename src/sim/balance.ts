@@ -57,6 +57,35 @@ export const BALANCE = {
   /** Storage per good, per barn level. */
   barnSpace: [60, 120, 240],
 
+  /** Night raids. The player decides when night falls; nothing is ever stolen while away. */
+  raid: {
+    /** Foxes in the first night, and extra per night survived. */
+    foxes: 2,
+    foxesPerNight: 1,
+    mostFoxes: 16,
+    health: 5,
+    /** Health grows by this factor every night, so defence has to keep growing too. */
+    healthGrowth: 1.12,
+    /** Every so many nights a chief leads the pack. */
+    chiefEvery: 5,
+    chiefHealth: 5,
+    secondsBetween: 1.6,
+    secondsLessPerNight: 0.06,
+    leastBetween: 0.6,
+    speed: 1.7,
+    /** Canals slow foxes down, so they work as a moat. */
+    swimSpeed: 0.5,
+    biteSeconds: 0.6,
+    stealSeconds: 2.5,
+    loot: 6,
+    /** Share of the foxes that must be chased off to win the night. */
+    winShare: 0.6,
+    reward: { plank: 6, stone: 8 } as Amounts,
+    rewardPerNight: { plank: 2, stone: 3 } as Amounts,
+  },
+  guard: { damage: 2, damagePerTier: 1.2, seconds: 0.8, reach: 1.5, speed: 1.35, bruises: 5, bruisesPerTier: 2, dizzySeconds: 7 },
+  tower: { damage: [2, 3.5, 6], range: [4.5, 5.5, 6.5], seconds: 1.2, flightSeconds: 0.35 },
+
   /** The otter moves in once the pond is this deep. */
   otterFromDamLevel: 2,
   recipes: {

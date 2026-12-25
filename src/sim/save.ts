@@ -61,6 +61,10 @@ function read(saved: Record<string, unknown>, now: number): BaseState | null {
     leaks: list(saved.leaks).filter(isRecord).slice(0, BALANCE.maxLeaks)
       .map((l) => ({ x: whole(l.x, DAM_LEFT, DAM_RIGHT, DAM_LEFT), repaired: number(l.repaired, 0, 60, 0) })),
     nextLeakIn: number(saved.nextLeakIn, 0, 600, fresh.nextLeakIn),
+    // A raid is not saved: closing the game sends the foxes home.
+    nights: whole(saved.nights, 0, 9999, 0),
+    raid: null,
+    report: null,
     nextId: whole(saved.nextId, 1, 1e9, 1),
     seed: number(saved.seed, -(2 ** 31), 2 ** 32, 1),
     // A save from "the future" (clock was changed) must not freeze the game.

@@ -36,6 +36,10 @@ aside { position: absolute; top: 10px; right: 10px; display: grid; justify-items
 .square:active, .btn:active:not([aria-disabled='true']) { translate: 0 2px; }
 .map { width: 108px; height: auto; display: block; touch-action: none; box-shadow: 0 3px 0 rgb(20 14 8 / .45); outline: 3px solid var(--wood-light); outline-offset: -5px; }
 
+#ui .night { pointer-events: auto; }
+.night { display: flex; align-items: center; justify-content: center; gap: 6px; width: 108px; min-height: 44px; border: 2px solid var(--ink); border-radius: 3px; background: #33456b; color: #f3ecd6; font-size: 16px; box-shadow: inset 0 2px 0 #5d78a8, 0 3px 0 rgb(20 14 8 / .45); }
+.night .sign { width: 17px; height: 17px; color: #ffd98a; } .night.on { background: #8b3322; box-shadow: inset 0 2px 0 #c2632b, 0 3px 0 rgb(20 14 8 / .45); } .night img { width: 30px; height: 30px; }
+.bar.foe { background: #3a1c14; } .bar.foe i { background: #e0543f; } .tag .foe { width: 40px; height: 9px; }
 .say { position: absolute; top: 92px; left: 8px; right: 128px; display: flex; align-items: flex-start; }
 .say img { width: 54px; height: 54px; flex: none; margin-right: -4px; z-index: 1; }
 .say p { max-width: 300px; margin-top: 5px; padding: 6px 10px 7px 12px; background: rgb(246 235 207 / .95); font-size: 15px; line-height: 1.2; text-wrap: pretty; }
@@ -73,13 +77,13 @@ nav { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px;
 .sheet h2 { font-size: 25px; line-height: 1.1; padding-right: 50px; } .sheet h3 { font-size: 17px; line-height: 1.15; }
 .sheet p, .tile small { color: var(--soft); } .sub { margin: 5px 0 10px; font-size: 15px; } .part { margin: 16px 0 0; }
 .head { display: grid; grid-template-columns: 104px minmax(0, 1fr); align-items: center; gap: 12px; }
-.head > img { width: 104px; height: 104px; } .head .sub { margin-bottom: 0; padding-right: 8px; }
+.head > img { width: 104px; height: 104px; } .head .sub { margin-bottom: 0; padding-right: 42px; }
 .row { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 12px; } .row .btn { flex: 1; }
 .card { display: grid; grid-template-columns: 58px minmax(0, 1fr) auto; align-items: center; gap: 9px; width: 100%; margin-top: 9px; padding: 8px; text-align: left; background: var(--paper-light); border-color: var(--line); }
 .card > div:first-child { grid-column: span 2; } .card .big { width: 58px; height: 58px; } .card p { font-size: 14.5px; line-height: 1.2; }
 .more { padding: 4px 10px; border-radius: 2px; background: var(--wood-light); color: var(--paper-light); }
 .tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 7px; margin-top: 10px; }
-.tiles.four { grid-template-columns: repeat(4, minmax(0, 1fr)); } .tiles.two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.tiles.two { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 .tile { position: relative; display: grid; justify-items: center; align-content: start; padding: 7px 3px; background: var(--paper-light); border-color: var(--line); text-align: center; line-height: 1.1; }
 .tile img { width: 78px; height: 78px; } .tile.small img { width: 50px; height: 50px; } .tile .chip img { width: 20px; height: 20px; } .tile b { font-size: 15px; }
 .tile small { margin-top: 2px; font-size: 13.5px; } .tile .chips { justify-content: center; margin-top: 5px; } .tile.small b { font-size: 13.5px; }

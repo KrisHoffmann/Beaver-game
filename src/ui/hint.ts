@@ -3,6 +3,7 @@ import { canPay, damCost, otterHere, type BaseState } from '../sim/base'
 import { countOf, upgradeCost } from '../sim/build'
 import { BUILDINGS, type BuildingKind } from '../sim/catalog'
 import { hasKitchen } from '../sim/kitchen'
+import { foxesKnow } from '../sim/raid'
 import { missing } from '../sim/status'
 import type { Mode } from '../game/mode'
 import { DECOR_WORDS } from './words'
@@ -22,6 +23,11 @@ export function hintFor(state: BaseState, mode: Mode): Hint {
     case 'place': return beaver('Drag it to a good spot. Machines need green, watered land.')
     case 'decor': return beaver(`${DECOR_WORDS[mode.decor].name}: tap or drag. ${DECOR_WORDS[mode.decor].about}`)
   }
+  if (state.raid) {
+    const { foxes, waiting } = state.raid
+    if (foxes.some((f) => f.phase === 'steal')) return beaver('They’re in the barn!')
+    return beaver(foxes.length || !waiting ? 'Foxes! Stop them before they reach the barn.' : 'Shh… something moves in the forest.')
+  }
   if (state.leaks.length > 0) return beaver('A leak in the dam! Helpers and builders fix it.')
   const has = (kind: BuildingKind) => countOf(state, kind) > 0
   const lacks = (kind: BuildingKind, side: 'in' | 'out') => state.buildings.some((b) => b.kind === kind && missing(state, b) === side)
@@ -38,6 +44,10 @@ export function hintFor(state: BaseState, mode: Mode): Hint {
   if (lodge.level === 1 && !lodge.site) return beaver(family && canPay(state, family) ? 'Tap our lodge and upgrade it. A baby is on the way!' : 'With 20 stone and 3 planks we can improve our lodge.')
   const cost = damCost(state)
   if (cost && canPay(state, cost)) return beaver('We have enough to raise the dam!')
+  if (foxesKnow(state) && state.nights === 0) {
+    if (!has('tower') && !state.beavers.some((b) => b.job === 'guard')) return beaver('I saw fox tracks! Build a watchtower near the barn.')
+    return beaver('Ready for the foxes? Tap the moon to let night fall.')
+  }
   if (state.damLevel === 1) return beaver('Save planks and stone for the dam. A miner cuts stone faster.')
 
   const { kitchen, stock, hearts } = state

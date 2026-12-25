@@ -1,17 +1,17 @@
 import type { BaseState } from './base'
-import { BUILDINGS } from './catalog'
+import { BARRIERS, BUILDINGS } from './catalog'
 import { BOULDERS, COLS, DAM_ROW, ROWS, tileAt, tileIndex, type Tile } from './map'
 
 const STEPS = [[0, -1, 10], [1, 0, 10], [0, 1, 10], [-1, 0, 10], [1, -1, 14], [1, 1, 14], [-1, 1, 14], [-1, -1, 14]] as const
 
 /** 1 where beavers cannot walk. Canals are fine: beavers swim. */
-function obstacles(state: BaseState): Uint8Array {
+function obstacles(state: BaseState, fox: boolean): Uint8Array {
   const blocked = new Uint8Array(COLS * ROWS)
   blocked.fill(1, 0, (DAM_ROW + 1) * COLS)
   for (const t of BOULDERS) blocked[tileIndex(t)] = 1
   for (const t of state.trees) if (t.regrow === 0) blocked[tileIndex(t)] = 1
   state.decor.forEach((d, i) => {
-    if (d === 'fence' || d === 'lantern') blocked[i] = 1
+    if (d === 'lantern' || (!fox && (d === 'fence' || d === 'wall'))) blocked[i] = 1
   })
   for (const b of state.buildings) {
     const { size } = BUILDINGS[b.kind]
@@ -20,9 +20,14 @@ function obstacles(state: BaseState): Uint8Array {
   return blocked
 }
 
-/** Shortest walk to the nearest tile that is good enough, or null when there is none. */
-export function findPath(state: BaseState, from: Tile, isGoal: (tile: Tile) => boolean): Tile[] | null {
-  const blocked = obstacles(state)
+/**
+ * Shortest walk to the nearest tile that is good enough, or null when there is none.
+ * Foxes can go through barriers and canals, but prefer a way around when that is quicker.
+ */
+export function findPath(state: BaseState, from: Tile, isGoal: (tile: Tile) => boolean, fox = false): Tile[] | null {
+  const blocked = obstacles(state, fox)
+  const barrier = (index: number): number => (fox ? (BARRIERS[state.decor[index]!] ?? 0) : 0)
+  const solid = (index: number): boolean => blocked[index] === 1 || barrier(index) > 0
   const start = tileIndex({ x: clamp(from.x, COLS), y: Math.max(DAM_ROW + 1, clamp(from.y, ROWS)) })
   const cost = new Int32Array(COLS * ROWS).fill(-1)
   const cameFrom = new Int32Array(COLS * ROWS).fill(-1)
@@ -40,8 +45,8 @@ export function findPath(state: BaseState, from: Tile, isGoal: (tile: Tile) => b
         if (x < 0 || x >= COLS || y < 0 || y >= ROWS) continue
         const next = y * COLS + x
         // No squeezing diagonally past corners.
-        if (blocked[next] || (dx && dy && (blocked[tile.y * COLS + x] || blocked[y * COLS + tile.x]))) continue
-        const total = distance + (state.decor[next] === 'path' ? Math.round(length * 0.67) : length)
+        if (blocked[next] || (dx && dy && (solid(tile.y * COLS + x) || solid(y * COLS + tile.x) || solid(next) || solid(index)))) continue
+        const total = distance + (state.decor[next] === 'path' ? Math.round(length * 0.67) : length) + barrier(next) * 10 + (fox && state.canals[next] ? length : 0)
         if (cost[next]! >= 0 && cost[next]! <= total) continue
         cost[next] = total
         cameFrom[next] = index

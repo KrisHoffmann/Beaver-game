@@ -134,6 +134,8 @@ export class Animals {
     if (cheering) {
       p.y = Math.abs(Math.sin((f.cheerUntil - time) * 8)) * 0.28
       armLeft.rotation.x = armRight.rotation.x = -2.7
+    } else if (state.raid && b.job === 'guard' && b.grown && this.guard(state, b, f, time)) {
+      // Fighting or dizzy
     } else if (task && task.kind !== 'stroll' && task.kind !== 'store' && task.kind !== 'fetch') this.work(b, f, facing, time)
 
     f.load.visible = b.carry !== null && !cheering
@@ -141,6 +143,26 @@ export class Animals {
       f.load.geometry = this.load(b.carry.good)
       armLeft.rotation.x = armRight.rotation.x = -1.35
     }
+  }
+
+  /** During a raid: stab at a fox nearby, or sit down after too many bites. */
+  private guard(state: BaseState, b: Beaver, f: Figure, time: number): boolean {
+    if (b.rest > 0) {
+      f.parts.body.rotation.x = 0.35
+      f.parts.head.rotation.set(0.5, Math.sin(time * 5) * 0.5, 0)
+      f.group.position.y = -0.1
+      if (Math.random() < 0.08) this.particles.smoke(b.x + 0.5, 0.9, b.y + 0.5, 0xffd75e)
+      return true
+    }
+    const fox = state.raid?.foxes.find((o) => Math.hypot(o.x - b.x, o.y - b.y) <= 1.7)
+    if (!fox) return false
+    f.heading = Math.atan2(fox.x - b.x, fox.y - b.y)
+    const beat = (time * 1.25 + b.id * 0.37) % 1
+    const stab = beat > 0.7 ? Math.sin(((beat - 0.7) / 0.3) * Math.PI) : 0
+    f.parts.armRight.rotation.x = -0.9 - stab * 0.7
+    f.parts.armLeft.rotation.x = -1.1
+    f.parts.body.rotation.x = stab * 0.2
+    return true
   }
 
   /** Swing the tool. Chips fly at the moment it hits. */

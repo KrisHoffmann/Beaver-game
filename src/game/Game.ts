@@ -7,6 +7,7 @@ import { BUILDINGS, type BuildingKind, type DecorKind } from '../sim/catalog'
 import { GOODS, type Dish, type Friend } from '../sim/goods'
 import { collectDish, cook, feed } from '../sim/kitchen'
 import { DAM_LEFT, DAM_RIGHT, DAM_ROW } from '../sim/map'
+import { startRaid } from '../sim/raid'
 import { loadGame, saveGame } from '../storage'
 import { Labels } from '../ui/Labels'
 import { MiniMap } from '../ui/MiniMap'
@@ -89,6 +90,12 @@ export class Game {
       if (!barn || more <= 0) continue
       this.labels.float(good, more, { x: barn.x + 0.5 + Math.random(), y: 2, z: barn.y + 1 })
     }
+    if (now.report && !before.report) {
+      this.tools.use({ kind: 'look' })
+      this.ui.open('dawn')
+      if (now.report.won) this.world.animals.cheer('all', this.time)
+      sfx[now.report.won ? 'great' : 'no']()
+    }
     if (now.leaks.length > before.leaks.length) sfx.splash()
     if (now.leaks.length < before.leaks.length) sfx.good()
     if (now.kitchen.ready && !before.kitchen.ready) sfx.great()
@@ -143,6 +150,10 @@ export class Game {
           this.world.animals.cheer(id, this.time)
         }
         return
+      case 'raid':
+        if (!this.change(startRaid(this.base))) return
+        this.setMode({ kind: 'look' })
+        return sfx.howl()
       case 'dam':
         if (this.change(raiseDam(this.base))) this.celebrateDam()
         return

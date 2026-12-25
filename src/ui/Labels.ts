@@ -24,12 +24,16 @@ export class Labels {
       const middle = BUILDINGS[b.kind].size / 2
       const at = { x: b.x + middle, y: middle * 1.5 + 0.5, z: b.y + middle }
       if (b.site) wanted.set(`${b.id}`, { at, html: `<div class="bar"><i style="width:${(b.site.done / b.site.trips) * 100}%"></i></div>` })
-      else if (b.kind === 'lodge' || b.kind === 'kitchen' || b.kind === 'barn' || (b.kind === 'holt' && !otterHere(state))) continue
+      else if (state.raid || b.kind === 'lodge' || b.kind === 'kitchen' || b.kind === 'barn' || b.kind === 'tower' || (b.kind === 'holt' && !otterHere(state))) continue
       else if (!isActive(state, b)) wanted.set(`${b.id}`, { at, html: '<b class="warn">Too dry</b>' })
       else {
         const lack = missing(state, b)
         if (lack) wanted.set(`${b.id}`, { at, html: `<b>${lack === 'in' ? 'Needs logs' : 'No canal out'}</b>` })
       }
+    }
+    for (const f of state.raid?.foxes ?? []) {
+      const part = Math.ceil((Math.max(0, f.health) / f.full) * 20) * 5
+      if (part < 100 || f.chief) wanted.set(`fox${f.id}`, { at: { x: f.x + 0.5, y: f.chief ? 1.9 : 1.2, z: f.y + 0.5 }, html: `<div class="bar foe"><i style="width:${part}%"></i></div>` })
     }
     for (const [key, tag] of this.tags) {
       if (wanted.has(key)) continue

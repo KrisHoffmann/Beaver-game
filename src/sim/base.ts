@@ -3,6 +3,7 @@ import { BUILDINGS, type BuildingKind, type DecorKind } from './catalog'
 import { GOODS, emptyStock, type Amounts, type Dish, type Friend, type Good, type RawGood } from './goods'
 import { BOULDERS, COLS, DAM_LEFT, DAM_RIGHT, DAM_ROW, ROWS, WILD_TREES, isLand, sameTile, tileIndex, type Dir, type Tile } from './map'
 import { newBeaver, type Beaver } from './beaver'
+import type { NightReport, Raid } from './raid'
 
 export interface FloatingItem {
   kind: RawGood
@@ -70,6 +71,11 @@ export interface BaseState {
   decor: (DecorKind | null)[]
   leaks: Leak[]
   nextLeakIn: number
+  /** Nights won so far. Every night is harder than the last. */
+  nights: number
+  raid: Raid | null
+  /** How the last night went, until the player has read it. */
+  report: NightReport | null
   nextId: number
   /** State of the random generator, so a replay gives the same result. */
   seed: number
@@ -99,6 +105,9 @@ export function newBase(now: number, seed = 1): BaseState {
     decor: Array.from({ length: COLS * ROWS }, () => null),
     leaks: [],
     nextLeakIn: BALANCE.leakEverySeconds[0]!,
+    nights: 0,
+    raid: null,
+    report: null,
     nextId: 5,
     seed,
     updatedAt: now,
@@ -124,10 +133,11 @@ export function canDig(state: BaseState, tile: Tile): boolean {
 export const isFree = (state: BaseState, tile: Tile): boolean =>
   canDig(state, tile) && state.canals[tileIndex(tile)] === null
 
+const NO_CANAL: readonly BuildingKind[] = ['lodge', 'kitchen', 'tower']
 /** Finished buildings that canals can connect to. The kitchen works straight from storage. */
 export function machineOn(state: BaseState, tile: Tile): Building | null {
   const building = buildingOn(state, tile)
-  return building && building.level > 0 && building.kind !== 'lodge' && building.kind !== 'kitchen' ? building : null
+  return building && building.level > 0 && !NO_CANAL.includes(building.kind) ? building : null
 }
 export const isSource = (building: Building | null): boolean =>
   building !== null && (building.kind === 'nursery' || building.kind === 'berries' || building.kind === 'holt')

@@ -1,5 +1,5 @@
 import { DirectionalLight, Box3, Group, HemisphereLight, Mesh, OrthographicCamera, Scene, Sphere, WebGLRenderer, ACESFilmicToneMapping } from 'three'
-import { beaverParts, otterModel } from '../models/animals'
+import { beaverParts, foxParts, otterModel } from '../models/animals'
 import { decorModel } from '../models/buildings'
 import { TOOL_ICONS } from '../models/icons'
 import { goodModel, heartModel } from '../models/nature'
@@ -25,7 +25,7 @@ export function photo(name: string): string {
   const model = subject(name)
   scene.add(model)
   const { center, radius } = new Box3().setFromObject(model).getBoundingSphere(new Sphere())
-  const r = radius * (name.startsWith('beaver') || name === 'otter' ? 0.86 : 0.9)
+  const r = radius * (name.startsWith('beaver') || name === 'otter' ? 0.86 : name === 'fox' || name === 'chief' ? 0.74 : 0.9)
   Object.assign(camera, { left: -r, right: r, top: r, bottom: -r })
   camera.updateProjectionMatrix()
   camera.position.set(center.x + 6, center.y + 8.5, center.z + 14)
@@ -65,6 +65,15 @@ function subject(name: string): Group {
     }
     return group
   }
+  if (name === 'fox' || name === 'chief') {
+    for (const { vox, joint } of Object.values(foxParts(name === 'chief'))) {
+      const part = new Mesh(vox.mesh(0.1, true), blocks)
+      part.position.set(...joint).multiplyScalar(0.1)
+      group.add(part)
+    }
+    group.rotation.y = 1.15
+    return group
+  }
   if (name === 'otter') return add(otterModel(), -0.5)
   if (name === 'heart') return add(heartModel(), 0.3)
   if (name in TOOL_ICONS) return add(TOOL_ICONS[name as keyof typeof TOOL_ICONS](), name === 'dam' ? 0 : 0.35)
@@ -87,6 +96,7 @@ const PIXELS = {
   menu: ['XXXXXXX', '.......', '.......', 'XXXXXXX', '.......', '.......', 'XXXXXXX'],
   sound: ['...X...', '..XX.X.', 'XXXX..X', 'XXXX..X', 'XXXX..X', '..XX.X.', '...X...'],
   mute: ['...X...', '..XX...', 'XXXXX.X', 'XXXX.X.', 'XXXXX.X', '..XX...', '...X...'],
+  moon: ['..XXX..', '.XXX...', 'XXX....', 'XXX....', 'XXX...X', '.XXXXX.', '..XXX..'],
   move: ['...X...', '..XXX..', '.X.X.X.', 'XXXXXXX', '.X.X.X.', '..XXX..', '...X...'],
 }
 /** Small signs drawn in pixels, in the colour of the text. */

@@ -7,6 +7,7 @@ import type { Good, RawGood } from './goods'
 import { stepKitchen } from './kitchen'
 import { neighbour, opposite, tileAt, tileIndex, type Dir, type Tile } from './map'
 import { doors } from './status'
+import { stepRaid } from './raid'
 import { stepBeavers } from './work'
 
 /** Goods that keep coming in while the player is away. */
@@ -20,7 +21,8 @@ export function advance(state: BaseState, now: number): BaseState {
   if (gap <= 2 * BALANCE.replayMs) return replay(state, gap)
 
   // Long absence: let everything settle, measure what one sample earns, and scale that up.
-  const settled = replay(state, BALANCE.replayMs)
+  // Foxes never win a night that nobody watched.
+  const settled = replay({ ...state, raid: null }, BALANCE.replayMs)
   const sampled = replay(settled, BALANCE.replayMs)
   const samples = (gap - BALANCE.replayMs) / BALANCE.replayMs
   if (samples > BALANCE.sitesDoneAfterSamples) {
@@ -49,6 +51,7 @@ function replay(state: BaseState, duration: number): BaseState {
 function step(draft: BaseState, canals: number[], seconds: number): void {
   stepDam(draft, seconds)
   stepBeavers(draft, seconds)
+  stepRaid(draft, seconds)
   stepKitchen(draft, seconds)
   moveItems(draft, canals, seconds)
   for (const building of draft.buildings) {
@@ -105,7 +108,7 @@ const PRODUCTS: Partial<Record<BuildingKind, RawGood>> = { nursery: 'log', berri
 
 function work(building: Building, seconds: number): void {
   const { kind } = building
-  if (kind === 'barn' || kind === 'lodge' || kind === 'kitchen') return
+  if (kind === 'barn' || kind === 'lodge' || kind === 'kitchen' || kind === 'tower') return
   if (building.output >= BALANCE.outputBuffer) return
   if (kind === 'sawmill' && building.input === 0) return
   building.work += seconds * (1 + BALANCE.machineSpeedPerLevel * (building.level - 1))

@@ -3,6 +3,7 @@ import { canPay, damCost, storageCap, type BaseState } from '../sim/base'
 import { fits } from '../sim/build'
 import { BUILDINGS, DECOR } from '../sim/catalog'
 import { GOODS } from '../sim/goods'
+import { foxesKnow } from '../sim/raid'
 import { isMuted, sfx, toggleMute } from '../sfx'
 import type { Mode } from '../game/mode'
 import type { Hint } from './hint'
@@ -31,7 +32,7 @@ export class Ui {
       <header><div class="stock" data-part="stock"></div></header>
       <aside><div class="tools"><button class="square" data-act="mute" data-part="mute"></button>
         <button class="square" data-act="open:menu" aria-label="Menu">${sign('menu')}</button></div>
-        <canvas class="map" data-part="map" aria-label="Map of the valley"></canvas></aside>
+        <canvas class="map" data-part="map" aria-label="Map of the valley"></canvas><div data-part="night"></div></aside>
       <div class="say" data-part="say" role="status"></div>
       <footer data-part="bar"></footer>
       <div class="scrim" data-act="close"></div>
@@ -90,6 +91,7 @@ export class Ui {
     }
     this.set('say', `${pic(hint.who)}<p>${hint.text}</p>`)
     this.set('mute', sign(isMuted() ? 'mute' : 'sound', isMuted() ? 'Turn sound on' : 'Turn sound off'))
+    this.set('night', nightButton(state))
     this.set('bar', bar(state, mode))
 
     if (!this.sheet) return
@@ -130,6 +132,13 @@ export class Ui {
   part(name: string): HTMLElement {
     return this.root.querySelector<HTMLElement>(`[data-part="${name}"]`)!
   }
+}
+
+/** Shown once the foxes have found the village. */
+function nightButton(state: BaseState): string {
+  if (!foxesKnow(state)) return ''
+  if (!state.raid) return `<button class="night" data-act="open:night">${sign('moon')} Night ${state.nights + 1}</button>`
+  return `<div class="night on" role="status">${pic('fox')} ${state.raid.foxes.length + state.raid.waiting} left</div>`
 }
 
 /** The bottom bar: tools, or the choices for what is being placed. */

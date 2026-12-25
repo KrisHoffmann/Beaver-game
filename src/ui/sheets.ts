@@ -3,12 +3,13 @@ import { canPay, damCost, isActive, otterHere, storageCap, type BaseState, type 
 import { JOBS, type Beaver } from '../sim/beaver'
 import { countOf, limitOf, upgradeCost } from '../sim/build'
 import { BUILDINGS, BUILDING_KINDS, DECOR, DECOR_KINDS } from '../sim/catalog'
+import { chiefComes, packSize, rewardFor } from '../sim/raid'
 import { DISHES, FAVOURITE, GOODS, type Amounts, type Dish, type Friend } from '../sim/goods'
 import { missing } from '../sim/status'
 import { beaverPic, pic, sign } from './pics'
 import { BUILDING_WORDS, DECOR_WORDS, GOOD_NAMES, JOB_WORDS, LODGE_NEXT } from './words'
 
-export type Sheet = 'build' | 'dam' | 'village' | 'otter' | 'menu' | 'hello' | 'welcome' | `building:${number}` | `beaver:${number}`
+export type Sheet = 'build' | 'dam' | 'village' | 'otter' | 'menu' | 'hello' | 'welcome' | 'night' | 'dawn' | `building:${number}` | `beaver:${number}`
 
 export function price(state: BaseState, cost: Amounts): string {
   return GOODS.filter((good) => cost[good])
@@ -27,6 +28,8 @@ export function sheetHtml(sheet: Sheet, state: BaseState, message: string): stri
   switch (name) {
     case 'build': return build(state)
     case 'dam': return dam(state)
+    case 'night': return night(state)
+    case 'dawn': return dawn(state)
     case 'village': return village(state)
     case 'otter': return otter(state)
     case 'building': {
@@ -60,7 +63,7 @@ function build(state: BaseState): string {
   })
   const decor = DECOR_KINDS.map((kind) =>
     `<button class="tile small" data-act="decor:${kind}" ${canPay(state, DECOR[kind]) ? '' : 'aria-disabled="true"'}>${pic(kind)}<b>${DECOR_WORDS[kind].name}</b><div class="chips">${price(state, DECOR[kind])}</div></button>`)
-  return title('Build') + `<div class="tiles">${cards.join('')}</div><h3 class="part">Paths and decoration</h3><div class="tiles four">${decor.join('')}</div>`
+  return title('Build') + `<div class="tiles">${cards.join('')}</div><h3 class="part">Walls, paths and decoration</h3><div class="tiles">${decor.join('')}</div>`
 }
 
 function building(state: BaseState, b: Building): string {
@@ -84,12 +87,13 @@ function building(state: BaseState, b: Building): string {
 function next(b: Building): string {
   if (b.kind === 'lodge') return LODGE_NEXT[b.level - 1] ?? ''
   if (b.kind === 'barn') return `Holds ${BALANCE.barnSpace[b.level]} of everything.`
+  if (b.kind === 'tower') return 'Throws harder and further.'
   return `Works ${Math.round(BALANCE.machineSpeedPerLevel * b.level * 100)}% faster than at first.`
 }
 
 export function problem(state: BaseState, b: Building): string {
   if (b.kind === 'holt' && !otterHere(state)) return 'Nobody lives here yet. Somebody might, if the lake were deeper.'
-  if (b.kind === 'lodge' || b.kind === 'barn' || b.kind === 'kitchen') return ''
+  if (b.kind === 'lodge' || b.kind === 'barn' || b.kind === 'kitchen' || b.kind === 'tower') return ''
   if (!isActive(state, b)) return 'Too dry here. Move it closer to the dam, or raise the dam.'
   const lack = missing(state, b)
   if (lack === 'in') return 'Dig a canal that brings logs here.'
@@ -127,6 +131,30 @@ function beaver(b: Beaver): string {
     `<button class="tile" data-act="job:${b.id}:${job}" aria-pressed="${b.job === job}">${pic(beaverPic({ ...b, job }))}<b>${JOB_WORDS[job].name}</b><small>${JOB_WORDS[job].about}</small></button>`)
   return head(beaverPic(b), b.name, role(b)) +
     (b.grown ? `<div class="tiles two">${jobs.join('')}</div>` : '<p class="wish">Upgrade the lodge and this little one grows up.</p>')
+}
+
+function night(state: BaseState): string {
+  const count = packSize(state.nights)
+  const guards = state.beavers.filter((b) => b.job === 'guard' && b.grown).length
+  const towers = countOf(state, 'tower')
+  const row = (picture: string, name: string, about: string) => `<div class="card">${pic(picture, 'big')}<div><h3>${name}</h3><p>${about}</p></div></div>`
+  return head('fox', `Night ${state.nights + 1}`, 'Foxes come for your barn. Chase most of them off to win the night. They steal goods, but never harm your village.') +
+    (chiefComes(state.nights) ? row('chief', `${count} foxes, led by their chief`, 'The chief is strong, bites hard and carries a lot.') : row('fox', `${count} foxes`, 'They take the easiest way to the barn.')) +
+    row('beaver-guard-1-1', `${guards} ${guards === 1 ? 'guard' : 'guards'}, ${towers} ${towers === 1 ? 'watchtower' : 'watchtowers'}`, guards + towers ? 'Walls buy them time. Canals slow foxes down.' : 'Nobody keeps watch yet! Give a beaver the guard job or build a watchtower.') +
+    `<div class="row"><span>Reward</span>${price({ ...state, stock: { ...state.stock, plank: 9999, stone: 9999 } }, rewardFor(state.nights))}</div>
+    <div class="row">${button('close', 'Not yet', true, 'plain')}${button('raid', 'Let night fall', !state.raid)}</div>`
+}
+
+function dawn(state: BaseState): string {
+  const { report } = state
+  if (!report) return ''
+  const list = (amounts: Amounts) => GOODS.filter((g) => amounts[g]).map((g) => `<span class="chip">${pic(g, '', GOOD_NAMES[g])}<b>${amounts[g]}</b></span>`).join('')
+  const lost = list(report.stolen)
+  return head(report.won ? 'beaver-guard-3-1' : 'fox', report.won ? 'The village held!' : 'The foxes got away', `${report.chased} of ${report.total} foxes chased off.`) +
+    (report.won ? `<div class="row good"><span>Reward</span>${list(report.reward)}</div>` : '') +
+    (lost ? `<div class="row"><span>Stolen</span>${lost}</div>` : '<p class="wish">Not a single thing was stolen.</p>') +
+    (report.won ? '' : '<p class="wish">The same night comes again when you are ready. Try a watchtower or a wall where they came in.</p>') +
+    `<div class="row">${button('close', 'Good morning')}</div>`
 }
 
 function village(state: BaseState): string {

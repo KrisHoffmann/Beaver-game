@@ -11,6 +11,8 @@ import { Marks, type Ghost } from './Marks'
 import { Nature } from './Nature'
 import { Particles } from './Particles'
 import { Village, buildingShape } from './Village'
+import { Raiders } from './Raiders'
+import { Night } from './Night'
 import { Lake, flowTime } from './water'
 
 const SUN = new Vector3(-10, 17, 8)
@@ -21,6 +23,8 @@ export class World {
   readonly particles = new Particles()
   readonly animals: Animals
   readonly village: Village
+  private readonly raiders: Raiders
+  private readonly night: Night
   private readonly renderer: WebGLRenderer
   private readonly scene = new Scene()
   private readonly fog = new Fog(0x8fa8a0, 50, 90)
@@ -42,7 +46,9 @@ export class World {
 
     this.scene.background = new Color(0x8fa8a0)
     this.scene.fog = this.fog
-    this.scene.add(new HemisphereLight(0xcfdfe8, 0x6b5a3c, 1.55), this.sun, this.sun.target)
+    const sky = new HemisphereLight(0xcfdfe8, 0x6b5a3c, 1.55)
+    this.night = new Night(this.scene, this.sun, sky, this.fog)
+    this.scene.add(sky, this.sun, this.sun.target, this.night.lamps)
     this.sun.castShadow = true
     this.sun.shadow.mapSize.set(2048, 2048)
     this.sun.shadow.normalBias = 0.03
@@ -53,7 +59,9 @@ export class World {
     this.dam = new DamWall(this.particles)
     this.village = new Village(this.particles)
     this.animals = new Animals(state, this.particles, this.nature)
+    this.raiders = new Raiders(this.particles)
     this.scene.add(
+      this.raiders.group,
       this.ground.group, this.lake.mesh, this.dam.group, this.village.group, this.nature.group,
       this.animals.group, this.flow.group, this.particles.mesh, this.marks.group,
     )
@@ -76,6 +84,8 @@ export class World {
     this.animals.earshot = this.rig.view()
     this.animals.update(state, seconds, time, this.lake.height)
     this.flow.update(state, time)
+    this.raiders.update(state, seconds, time)
+    this.night.update(state, seconds, this.rig.target)
     this.marks.update(path, ghost, time)
     this.particles.update(seconds)
     this.light()

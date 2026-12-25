@@ -1,10 +1,10 @@
 import { hasWater, type BaseState } from '../sim/base'
-import { BUILDINGS, type BuildingKind } from '../sim/catalog'
+import { BARRIERS, BUILDINGS, type BuildingKind } from '../sim/catalog'
 import { BOULDERS, COLS, DAM_LEFT, DAM_RIGHT, DAM_ROW, ROWS, tileAt } from '../sim/map'
 
 const SCALE = 6
 const COLOURS: Record<BuildingKind, string> = {
-  lodge: '#d9583f', barn: '#e0a63c', sawmill: '#c98d54', nursery: '#3f7a34', berries: '#7a55c0', kitchen: '#3f8f88', holt: '#6a4a37',
+  lodge: '#d9583f', barn: '#e0a63c', sawmill: '#c98d54', nursery: '#3f7a34', berries: '#7a55c0', kitchen: '#3f8f88', tower: '#dcd6c6', holt: '#6a4a37',
 }
 
 /** The whole valley at a glance. Touch it to go somewhere. */
@@ -54,6 +54,7 @@ export class MiniMap {
     for (const { x, y } of state.trees) box(x, y, 1, 1, '#45682f')
     for (const { x, y } of BOULDERS) box(x, y, 1, 1, '#b3aea4')
     state.decor.forEach((d, i) => d === 'path' && box(tileAt(i).x, tileAt(i).y, 1, 1, '#c4bda9'))
+    state.decor.forEach((d, i) => d && BARRIERS[d] && box(tileAt(i).x, tileAt(i).y, 1, 1, d === 'fence' ? '#6b4b31' : '#dcd6c6'))
     state.canals.forEach((c, i) => c && box(tileAt(i).x, tileAt(i).y, 1, 1, '#5cb4cc'))
     for (const { kind, x, y } of state.buildings) {
       const { size } = BUILDINGS[kind]
@@ -61,6 +62,7 @@ export class MiniMap {
       box(x, y, size, size, COLOURS[kind])
     }
     for (const { x } of state.leaks) box(x - 0.5, DAM_ROW - 0.5, 2, 2, '#ff5a3c')
+    for (const f of state.raid?.foxes ?? []) box(f.x - 0.5, f.y - 0.5, 2, 2, '#ff5a3c')
     for (const b of state.beavers) box(b.x, b.y, 1, 1, '#fff6dc')
   }
 }

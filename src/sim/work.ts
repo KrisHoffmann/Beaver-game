@@ -12,6 +12,8 @@ import { beside, findPath } from './walk'
 export function stepBeavers(draft: BaseState, seconds: number): void {
   for (const tree of draft.trees) tree.regrow = Math.max(0, tree.regrow - seconds)
   for (const beaver of draft.beavers) {
+    // During a raid guards are moved by the raid itself, unless they are dizzy.
+    if (draft.raid && beaver.job === 'guard' && beaver.grown && beaver.rest <= 0) continue
     if (beaver.rest > 0) beaver.rest = Math.max(0, beaver.rest - seconds)
     else if (beaver.path.length > 0) walk(draft, beaver, seconds)
     else if (beaver.task) perform(draft, beaver, beaver.task, seconds)
@@ -52,7 +54,8 @@ function start(draft: BaseState, beaver: Beaver, task: Task, isGoal: (tile: Tile
 }
 
 function choose(draft: BaseState, beaver: Beaver): void {
-  if (!beaver.grown) return stroll(draft, beaver)
+  // Children only play, guards keep watch, and at night everybody stays close to home.
+  if (!beaver.grown || beaver.job === 'guard' || (draft.raid && draft.leaks.length === 0)) return stroll(draft, beaver)
   if (beaver.carry) {
     if (!toBarn(draft, beaver, { kind: 'store' })) beaver.rest = 2
     return
