@@ -16,3 +16,7 @@ keystore.properties
 # personal Claude settings and disposable session handoffs
 .claude/settings.local.json
 /plans/
+
+# hosting
+.vercel/
+.vercel

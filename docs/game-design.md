@@ -117,18 +117,23 @@ Recipes that mix biomes give a reason to go back.
 - **Places:** valley, cave and snow each have their own map, dam, storage, animals and raiders (`src/sim/lands.ts`, `realm.ts`). The World button switches between them. Dam level 2 opens the cave; the snow needs the cave first.
 - **Cave:** solid rock. The player marks rock, miners dig it. Deeper means better ore (iron, gold, crystal) but slower digging. Crawlers come out of the dug tunnels, so digging also opens ways in.
 - **Snow:** yaks, polar bears, Wally the walrus (clams), gold and herbs. Wolves have 2.4 times the health of foxes.
-- **Outpost raids come by themselves**, every 15 minutes of play and never while away. Three lost nights in a row and the outpost falls, with its animals. The player can also start the night early.
+- **Outpost raids come by themselves**, once an hour of play and never while away, with an alarm five minutes before. Calling them before the alarm pays 25% more. Few and big instead of many and small: Stonehearth players complained about constant small attacks.
+- **Three lost nights in a row and the outpost falls, and whoever is there is really lost** (decided by Kris: losing must be something to avoid). Before the last night the player can bring up to three animals to safety in the valley, which weakens the defence. They can go back when the danger is over, or stay in the valley if the outpost falls (`src/sim/refuge.ts`).
 - **Lost nights damage** one or two buildings, which stop working until helpers or builders repair them for free.
 - **Connections:** a tunnel (three levels) is cheap. The walled road to the snow is expensive, carries more, closes one side to wolves and makes defenders 30% stronger. Per good the player chooses: to the valley, to the outpost, or stay. Outposts have no planks of their own, so they depend on the connection.
 - **Specialists by doing:** 100, 500, 2000 and 5000 goods in a trade give +10, 25, 45 and 70% speed for good. Talents: beaver wood, mole mining, yak gathering and carrying, bear guarding.
 - **Guilds** (Kris' idea, to keep many animals manageable on a phone): one group per trade with plus and minus. The guild hall teaches a whole guild, up to level 6, for all places together.
 - **Charms:** after each chief (every fifth night won) pick one of three cards: common (5 nights won), rare or legendary (mostly forever). They count nights won, not days, so nobody has to play every day.
-- Balance check by simulation: one tower and one guard hold the first cave night; two level 2 towers and two guards hold about five cave nights or three in the snow; night 17 in the snow needs more than four level 4 towers and five guards.
+- Balance check by simulation: one tower and one guard hold the first cave night; the first snow night needs two level 2 towers and two guards, which hold about five cave nights or three in the snow; night 17 in the snow needs more than four level 4 towers and five guards.
+
+## Colonies (built 2026-12-25, first version)
+
+A colony is a group of up to 20 friends, joined with a code or an invitation link. Members visit each other's places, send goods (five parcels a day per friend) and lend a guard for three nights (two a day). A guard on loan goes to the outpost in most danger. The colony list shows whose outpost is about to fall. How it works: `docs/online.md`.
 
 **Next ideas**
 
 - More biomes from the table above; a road for other places; outposts next to each other on one map.
-- Raids between players: attack a copy of somebody's village, as in Clash of Clans. Needs a server, accounts and cheat prevention. The rules already run without a screen, which helps.
+- Raids between players: attack a copy of somebody's village, as in Clash of Clans. Accounts and online villages exist now; still needed: choosing an attack, rules for loot and protection, and a server that replays the raid so nobody can cheat.
 - Depth that Stonehearth has and this game lacks: needs and moods (sleep, food, comfort), furniture and items with quality, traits, designing houses, visitors and events. Proposed first: food and comfort that set a village mood, then travelling visitors.
 
 ## Risks
@@ -140,5 +145,5 @@ Recipes that mix biomes give a reason to go back.
 
 ## Open questions
 
-1. Is a raid on an outpost every 15 minutes exciting or annoying?
-2. Should animals of a fallen outpost flee to the valley instead of being lost?
+1. Is a big raid once an hour of play the right pace?
+2. Are the daily limits on parcels and guards right?

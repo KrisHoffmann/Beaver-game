@@ -3,7 +3,9 @@
 A mobile base-building game (Clash of Clans meets Hay Day) with animals. You start as a beaver; your dam is the base you expand and defend. `beaver-game` is a working title.
 
 - `docs/game-design.md`: the concept, core loop, first playable version and open questions. **Read before designing or building a feature.** It separates Kris' decisions from proposals.
-- **Status:** playable 3D game in block style with three places: beaver valley, cave and snow outpost, joined by tunnels or a walled road. Buildings, families of four species, jobs with ranks, guilds, charms, canals, kitchen, raids per place, saving, offline progress. Not built yet: more biomes, raids between players, native builds.
+- **Status:** playable 3D game in block style with three places: beaver valley, cave and snow outpost, joined by tunnels or a walled road. Buildings, families of four species, jobs with ranks, guilds, charms, canals, kitchen, raids per place, saving, offline progress, and colonies: accounts, online saves, visiting, parcels and guards on loan. Live at https://beaver-game-gamma.vercel.app. Not built yet: more biomes, raids between players, native builds.
+
+- `docs/online.md`: accounts, database, hosting. **Read before changing anything online.**
 
 Keep this file short: current rules and state only. Feature history and the "why" go in `docs/<topic>.md`, linked from here.
 
@@ -15,6 +17,8 @@ Keep this file short: current rules and state only. Feature history and the "why
 | `npm test` | Simulation tests (Vitest) |
 | `npm run typecheck` / `npm run lint` | TypeScript / ESLint |
 | `npm run build` | Type-check plus production build |
+| `node scripts/check-online.mjs` | Tries to cheat the real server with temporary players. Run after every database change |
+| `vercel deploy --prod` | Put the game online. Only when Kris asks |
 
 Before each commit: tests, typecheck and lint pass. For visual changes, also look at the running game.
 
@@ -29,6 +33,7 @@ TypeScript, three.js, Vite, Vitest. Planned: Capacitor for iOS/Android, with the
 - `src/models/`: every building, animal and plant as small blocks in code (`Vox`), with shared colours in `palette.ts`. 10 blocks per tile.
 - `src/world/`: the three.js world. It draws state and contains no game rules. `Ground` rebuilds only the pieces that changed; anything numerous uses instancing.
 - `src/game/`: `Game` connects rules, world and interface; `Tools` handles digging and placing; `Controls` handles touch.
+- `src/online/`: accounts, online saves and the colony. The game never waits for it and works without a connection.
 - `src/ui/`: HTML interface on top of the canvas. Buttons use `data-act`, handled in `Game.act`. Texts are in `words.ts`, `sheets.ts` and `hint.ts`. Pictures are photos of the 3D models (`pics.ts`).
 - `src/sim/balance.ts`: every tunable number (rates, caps, dam and recipe costs); building costs, sizes and limits are in `catalog.ts`. No magic numbers elsewhere in the simulation.
 - `advance(state, now)` replays fixed steps for short gaps. For long absences it replays two minutes and scales up what the second minute earned, capped by storage.
@@ -51,5 +56,5 @@ TypeScript, three.js, Vite, Vitest. Planned: Capacitor for iOS/Android, with the
 - **Never push without an explicit request.** Commit locally in logical units with clear messages; no need to ask for each commit.
 - Work on `main` until the game has users.
 - Never commit secrets or signing keys (`.env*`, `*.jks`, `*.p8`, `keystore.properties`).
-- `~/projects/workout-tracker` is a separate live product. Reading it for reference is fine; never change it from here.
+- `~/projects/workout-tracker` (Corpus) is a separate live product with real users, with its own Vercel and Supabase projects. Never mix them. Reading it for reference is fine; never change it from here.
 - **Handoffs:** for multi-step sessions, keep a short `plans/handoff-<topic>-YYYYMMDD.md` (gitignored): what was done, key decisions and why, what was rejected, open follow-ups. Read the newest one at the start of a session.
