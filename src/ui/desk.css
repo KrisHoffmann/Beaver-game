@@ -53,3 +53,6 @@ kbd { display: none; }
 .gifts, .builders { list-style: none; padding: 0; margin: 6px 0; } .gifts li { display: grid; grid-template-columns: 44px 1fr auto; align-items: center; gap: 9px; padding: 6px 0; border-bottom: 1px solid #cbb88f; } .gifts img { width: 44px; height: 44px; }
 .gifts u { display: block; height: 7px; margin: 3px 0; background: #cbb88f; text-decoration: none; } .gifts s { display: block; height: 100%; background: var(--go); } .gifts small { color: var(--soft); font-size: 14px; }
 .builders li { display: flex; justify-content: space-between; padding: 3px 0; }
+
+/* A tab that was left behind */
+.elsewhere { position: fixed; inset: 0; z-index: 99; display: grid; place-items: center; padding: 16px; background: rgb(22 18 10 / .6); } .elsewhere .card { max-width: 440px; gap: 12px; }

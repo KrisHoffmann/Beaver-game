@@ -1,3 +1,4 @@
+import { mayPlay, showElsewhere } from '../tab'
 import { unlockSound } from '../sfx'
 
 const SAVE_EVERY_MS = 5000
@@ -19,8 +20,19 @@ export function live(stage: HTMLElement, { resize, save, frame }: Living): void 
   // Phones often close a page without warning, so save as soon as it is hidden.
   document.addEventListener('visibilitychange', () => document.hidden && save())
   window.addEventListener('pagehide', save)
+  // Another tab took over: stop here. Phones and laptops can also wake up a tab from long ago.
+  let playing = true
+  const check = () => {
+    if (!playing || mayPlay()) return
+    playing = false
+    showElsewhere()
+  }
+  window.addEventListener('storage', check)
+  document.addEventListener('visibilitychange', check)
+  window.addEventListener('pageshow', check)
   let last = performance.now()
   const next = (at: number) => {
+    if (!playing) return
     frame(Math.min(0.1, (at - last) / 1000))
     last = at
     requestAnimationFrame(next)

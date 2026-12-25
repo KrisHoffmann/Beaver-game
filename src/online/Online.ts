@@ -3,9 +3,20 @@ import { inDanger, readParcels, type Parcel } from '../sim/parcels'
 import { decodeSave, encodeSave } from '../sim/save'
 import type { Visitors } from '../sim/friendly'
 import { readMore, type More } from './more'
+import { mayPlay } from '../tab'
 import { api, reason, type Card, type Overview, type Who } from './api'
 
-const KEY = 'beaver-game-online'
+const KEY = 'beaver-game-bookmark'
+/** Until 2026-12-25, see storage.ts. */
+const OLD_KEY = 'beaver-game-online'
+
+function readBookmark(): Bookmark | null {
+  try {
+    return JSON.parse(localStorage.getItem(KEY) ?? localStorage.getItem(OLD_KEY) ?? 'null') as Bookmark | null
+  } catch {
+    return null
+  }
+}
 const EVERY_MS = 60_000
 
 export interface OnlineState {
@@ -68,17 +79,17 @@ export class Online {
     })
   }
 
+  /** Belongs to the village in this tab, so it is read only once: another tab may be further. */
+  private mark = readBookmark()
   private get bookmark(): Bookmark | null {
-    try {
-      return JSON.parse(localStorage.getItem(KEY) ?? 'null') as Bookmark | null
-    } catch {
-      return null
-    }
+    return this.mark
   }
   private set bookmark(value: Bookmark | null) {
+    this.mark = value
+    if (!mayPlay()) return
     try {
-      if (value) localStorage.setItem(KEY, JSON.stringify(value))
-      else localStorage.removeItem(KEY)
+      // An empty one also hides the bookmark of the old version.
+      localStorage.setItem(KEY, JSON.stringify(value))
     } catch {
       // Without storage this device simply starts from the online save every time.
     }
@@ -113,6 +124,7 @@ export class Online {
     return (this.syncing ??= this.round().catch(() => undefined).finally(() => (this.syncing = null)))
   }
   private async round(): Promise<void> {
+    if (!mayPlay()) return
     await this.refresh()
     if (this.state.name) await this.push()
   }
@@ -147,7 +159,8 @@ export class Online {
   /** Save online. When another device was first, its village wins. */
   async push(): Promise<boolean> {
     this.who ??= await api.who()
-    if (!this.who) return false
+    // A tab that was left behind has an old village.
+    if (!this.who || !mayPlay()) return false
     const realm = this.village.get()
     const revision = await api.save(encodeSave(realm), this.revision, card(realm))
     if (revision === null) {

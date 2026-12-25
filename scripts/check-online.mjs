@@ -19,7 +19,7 @@ try {
   await refused('no saving without a name', ann.rpc('save_village', { p_save: '{}', p_revision: 0, p_dam: 1, p_animals: 1, p_nights: 0, p_alarm: null }), 'no_player')
   await refused('names cannot hold code', ann.rpc('set_name', { p_name: '<img src=x>' }))
   await Promise.all(people.map((p, i) => p.rpc('set_name', { p_name: ['Test Ann', 'Test Bob', 'Test Eve'][i] })))
-  await Promise.all([...['players', 'villages', 'colonies', 'members', 'parcels', 'projects', 'gifts', 'raids'].flatMap((t) => [
+  await Promise.all([...['players', 'villages', 'colonies', 'members', 'parcels', 'projects', 'gifts', 'raids', 'village_history'].flatMap((t) => [
     refused(`table ${t} cannot be read`, eve.from(t).select('*')), refused(`table ${t} is closed to visitors`, stranger.from(t).select('*'))]),
     refused('villages cannot be written directly', eve.from('villages').insert({ save: '{}' })),
     refused('helper functions are hidden', eve.schema('private').rpc('new_code'))])
