@@ -25,13 +25,13 @@ Real beavers dig canals to float wood home. So the conveyor belts are **canals**
 
 The main choices: where to route canals, and whether to spend on growth or on a stronger dam.
 
-## Map view
+## Look and view (chosen by Kris, 2026-12-25)
 
-The prototype uses a straight grid with objects drawn at an angle, not the diamond grid of Clash of Clans. The whole map fits a portrait phone with 48 px tiles, and straight drags are easier with a finger. This only affects `src/scenes/`, so it can still change.
+The first cartoon look felt a bit childish. The game is now a real 3D world of small blocks in earthy colours, in the spirit of Stonehearth. All models are written in code (`src/models/`).
 
-## Showing water height from above
-
-The height is shown by how far the pond spreads over the tiles, darker colour for deeper water, wet or dry canals, and a level gauge on the dam.
+- The camera looks down at a fixed angle: pan, pinch to zoom, never turn. That keeps digging straight canals easy with a finger, and lets models leave out the faces nobody sees.
+- The map is 40 x 34 tiles on a straight grid, scrollable, with a mini map to jump around.
+- Water height is shown by the lake behind the dam, and by grass that is green where water reaches and yellow where it does not.
 
 ## Core loop
 
@@ -64,7 +64,7 @@ Goal: find out whether laying canals and watching the base survive is fun, befor
 4. One watchtower and one fox or wolf raid
 5. Saving, including offline progress
 
-Steps 1, 2, 3 and 5 are built as a prototype (2026-12-24). Building placement and moving are not in yet.
+Steps 1, 2, 3 and 5 are built. The repair beaver became a job: helpers and builders fix leaks. Step 4 is next.
 
 Leave out for now: accounts, multiplayer, purchases, neighbours, seasons.
 
@@ -76,7 +76,17 @@ Animals are the reason to build. Each new animal brings a resource, and resource
 - **Combining happens in the kitchen, straight from storage.** New products add recipes, not canals. This keeps the map from getting tangled.
 - **Hearts:** an animal's favourite dish earns a heart, and each heart makes that animal help a little better.
 
-Built as the first test: Olive the otter (fish), berries, kitchen (fish pie, berry jam), hearts for Benny and Olive.
+Built as the first test: Olive the otter (fish), berries, kitchen (fish pie, berry jam), hearts for the village and Olive.
+
+## Building and beaver families (chosen by Kris, 2026-12-25)
+
+Kris wants the feeling of building in Stonehearth, and levels like the buildings and troops in Clash of Clans.
+
+- The player places and moves buildings, paths and decoration. Moving is free. Beavers walk to the barn for material and build; the building rises block by block.
+- Every grown beaver has a job: helper (everything), builder, woodcutter or miner. Specialists are faster but do only their trade; helpers and builders also build and repair leaks. A guard is planned together with raids.
+- Stone is new. It comes from boulders that never run out. Felled trees grow back.
+- **Lodge levels grow the family:** 1: one beaver. 2 (20 stone, 3 planks): a baby. 3: leather gear, stronger. 4: the baby grows up and a new one is born. 5: golden armour, a watchtower, and everyone works.
+- The dam level sets how many of each building are allowed, up to four lodges.
 
 ### Biomes (proposal, Kris likes the idea)
 

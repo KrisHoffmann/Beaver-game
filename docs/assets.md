@@ -2,6 +2,6 @@
 
 | Asset | Source | License |
 |---|---|---|
-| Fredoka font (weight 600) | npm `@fontsource/fredoka` | SIL Open Font License 1.1 |
+| Zilla Slab font (weight 600) | npm `@fontsource/zilla-slab` | SIL Open Font License 1.1 |
 
-All other art is drawn in code in `src/scenes/`.
+All models and icons are made in code in `src/models/` and `src/ui/pics.ts`; all sounds in `src/sfx.ts`.

@@ -3,7 +3,7 @@
 A mobile base-building game (Clash of Clans meets Hay Day) with animals. You start as a beaver; your dam is the base you expand and defend. `beaver-game` is a working title.
 
 - `docs/game-design.md`: the concept, core loop, first playable version and open questions. **Read before designing or building a feature.** It separates Kris' decisions from proposals.
-- **Status:** playable forest village. Canals shared by logs, planks, fish and berries, sawmill, kitchen cooking from storage, two animals with hearts (beaver Benny, otter Olive), three dam levels, leaks, saving, offline progress, sound. Not built yet: more animals and biomes, raids, building placement, native builds.
+- **Status:** playable 3D village in block style on a large scrollable map. Place, move and upgrade buildings; beaver families with babies, outfits and jobs; canals, kitchen, otter Olive, three dam levels, leaks, saving, offline progress, sound, mini map. Not built yet: raids and guards, more animals and biomes, native builds.
 
 Keep this file short: current rules and state only. Feature history and the "why" go in `docs/<topic>.md`, linked from here.
 
@@ -20,15 +20,16 @@ Before each commit: tests, typecheck and lint pass. For visual changes, also loo
 
 ## Stack
 
-TypeScript, Phaser 4, Vite, Vitest. Planned: Capacitor for iOS/Android, with the game **bundled in the app** (not a remote URL like the workout tracker) so it works offline. Phaser 4 is recent: check its docs and types in `node_modules/phaser` instead of relying on Phaser 3 knowledge. TypeScript stays below 6.1 until `typescript-eslint` supports newer versions.
+TypeScript, three.js, Vite, Vitest. Planned: Capacitor for iOS/Android, with the game **bundled in the app** (not a remote URL like the workout tracker) so it works offline. three.js changes often: check `node_modules/three` and `@types/three` when unsure. TypeScript stays below 6.1 until `typescript-eslint` supports newer versions.
 
 ## Architecture
 
-- `src/sim/`: game rules as pure functions, `state in, state out`. No Phaser, no browser APIs, no `Date.now()` or `Math.random()`; pass time and randomness in. ESLint enforces this. It keeps rules testable and lets a server reuse them later.
-- `src/art/`: all illustrations as SVG code, with one shared outline colour. `src/scenes/textures.ts` renders them at screen sharpness.
-- `src/scenes/`: the Phaser world. It draws state and passes input to the simulation; it contains no game rules. `paint*.ts` paint large layers only when they change; the classes animate.
-- `src/ui/`: HTML interface on top of the canvas (counters, buttons, sheets). Buttons use `data-act`, handled in `BaseScene.act`.
-- `src/sim/balance.ts`: every tunable number (costs, rates, caps). No magic numbers elsewhere in the simulation.
+- `src/sim/`: game rules as pure functions, `state in, state out`. No three.js, no browser APIs, no `Date.now()` or `Math.random()`; pass time and randomness in. ESLint enforces this. It keeps rules testable and lets a server reuse them later.
+- `src/models/`: every building, animal and plant as small blocks in code (`Vox`), with shared colours in `palette.ts`. 10 blocks per tile.
+- `src/world/`: the three.js world. It draws state and contains no game rules. `Ground` rebuilds only the pieces that changed; anything numerous uses instancing.
+- `src/game/`: `Game` connects rules, world and interface; `Tools` handles digging and placing; `Controls` handles touch.
+- `src/ui/`: HTML interface on top of the canvas. Buttons use `data-act`, handled in `Game.act`. Texts are in `words.ts`, `sheets.ts` and `hint.ts`. Pictures are photos of the 3D models (`pics.ts`).
+- `src/sim/balance.ts`: every tunable number (rates, caps, dam and recipe costs); building costs, sizes and limits are in `catalog.ts`. No magic numbers elsewhere in the simulation.
 - `advance(state, now)` replays fixed steps for short gaps. For long absences it replays two minutes and scales up what the second minute earned, capped by storage.
 - Saves (`src/sim/save.ts`) have a version number. When `BaseState` changes, update the decoder and its test; when old saves would break, raise the version and migrate them. Changing the map can also affect old saves.
 
