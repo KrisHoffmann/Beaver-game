@@ -11,13 +11,22 @@ import { lastStand } from '../sim/refuge'
 import { missing } from '../sim/status'
 import type { Mode } from '../game/mode'
 import { esc } from './bits'
+import { byTouch } from './guide'
 import type { Social } from './colony'
 import { DECOR_WORDS, PLACE_WORDS } from './words'
 
 export interface Hint {
   who: 'beaver-helper-1-1' | 'otter' | 'walrus'
   text: string
+  /** Number of the first step this belongs to. */
+  step?: number
+  /** Buttons that light up. */
+  press?: string[]
+  /** Signs above buildings, by id. */
+  marks?: Record<number, string>
 }
+/** The first steps of a new village. After these the player knows the game. */
+export const STEPS = 8
 
 /** One line of guidance for whatever the player can best do next. */
 export function hintFor(realm: Realm, mode: Mode, { visiting, online }: Social): Hint {
@@ -26,7 +35,7 @@ export function hintFor(realm: Realm, mode: Mode, { visiting, online }: Social):
   const otter = (text: string): Hint => ({ who: 'otter', text })
   if (visiting) return beaver(`Welcome to ${esc(visiting.name)}’s ${PLACE_WORDS[state.place].name.toLowerCase()}! Have a look around.`)
   switch (mode.kind) {
-    case 'dig': return beaver('Drag from one building to the next. Use two fingers to look around.')
+    case 'dig': return digging(state) ?? beaver(`Drag from one building to the next. ${byTouch() ? 'Use two fingers to look around.' : 'Use the arrow keys or the right mouse button to look around.'}`)
     case 'clear': return beaver('Drag over canals and decoration to clear them. Tap a tree to remove it for good.')
     case 'mine': return beaver(cutOff(state) ? 'We can’t reach that rock yet. Mark a way there from the open floor.' : 'Drag over rock to mark it, starting at the open floor. Miners and helpers dig it away.')
     case 'place': return beaver('Drag it to a good spot. Machines need green, watered land.')
@@ -54,21 +63,26 @@ export function hintFor(realm: Realm, mode: Mode, { visiting, online }: Social):
 
   if (state.place !== 'valley') return outpostHint(state, beaver)
   if (state.buildings.some((b) => b.site?.repair)) return beaver('The raiders broke something. Helpers and builders are fixing it.')
-  if (!has('sawmill')) return later('sawmill', 'We need planks! Tap Build and place a sawmill.', 'I’m chopping wood for a sawmill.')
-  if (!has('nursery')) return later('nursery', 'Place a tree nursery near the sawmill. It grows logs for us.', 'A few more logs and we can plant a tree nursery.')
+  const first = (step: number, hint: Hint, press: string[] = [], marks: Record<number, string> = {}): Hint => ({ ...hint, step, press, marks })
+  const place = (kind: BuildingKind) => (affordable(kind) ? ['open:build', `place:${kind}`] : [])
+  if (!has('sawmill')) return first(1, later('sawmill', 'We need planks! Tap Build and place a sawmill.', 'I’m chopping wood for a sawmill. Just give me a moment.'), place('sawmill'))
+  if (!has('nursery')) return first(2, later('nursery', 'Now a tree nursery near the sawmill. It grows logs for us.', 'A few more logs and we can plant a tree nursery.'), place('nursery'))
   if (state.buildings.some((b) => b.site && b.level === 0)) return beaver('Hammer time! We’re building.')
-  if (lacks('sawmill', 'in')) return beaver('Tap Canal, then drag from the nursery to the sawmill.')
-  if (lacks('sawmill', 'out')) return beaver('Now dig a canal from the sawmill to the barn.')
+  if (lacks('sawmill', 'in')) return first(3, beaver('Logs can float! Tap Canal, then drag from the nursery to the sawmill.'), ['mode:dig'])
+  if (lacks('sawmill', 'out')) return first(4, beaver('Now a canal from the sawmill to the barn, for the planks. Tap Canal.'), ['mode:dig'])
   const lodge = state.buildings.find((b) => b.kind === 'lodge')!
   const family = upgradeCost(lodge)
-  if (lodge.level === 1 && !lodge.site) return beaver(family && canPay(state, family) ? 'Tap our lodge and upgrade it. A baby is on the way!' : 'With 20 stone and 3 planks we can improve our lodge.')
-  const cost = damCost(state)
-  if (cost && canPay(state, cost)) return beaver('We have enough to raise the dam!')
-  if (foxesKnow(state) && state.nights === 0) {
-    if (!has('tower') && !state.beavers.some((b) => b.job === 'guard')) return beaver('I saw fox tracks! Build a watchtower near the barn.')
-    return beaver('Ready for the foxes? Tap the moon to let night fall.')
+  if (lodge.level === 1 && !lodge.site) {
+    const ready = Boolean(family && canPay(state, family))
+    return first(5, beaver(ready ? 'Tap our lodge and upgrade it. A baby is on the way!' : 'The canals work! With 20 stone and 3 planks we can improve our lodge. I’m cutting stone.'), ready ? [`upgrade:${lodge.id}`] : [], ready ? { [lodge.id]: 'Tap me' } : {})
   }
-  if (state.damLevel === 1) return beaver('Save planks and stone for the dam. A miner cuts stone faster.')
+  const cost = damCost(state)
+  if (foxesKnow(state) && state.nights === 0) {
+    if (!has('tower') && !state.beavers.some((b) => b.job === 'guard')) return first(6, beaver(affordable('tower') ? 'I saw fox tracks! Build a watchtower near the barn.' : 'I saw fox tracks! We need goods for a watchtower.'), place('tower'))
+    return first(7, beaver('Ready for the foxes? Tap Night when you are. If we lose, we just repair and try again.'), ['open:night'])
+  }
+  if (cost && canPay(state, cost)) return { ...beaver('We have enough to raise the dam!'), press: ['open:dam', 'dam'], ...(state.damLevel === 1 ? { step: 8 } : {}) }
+  if (state.damLevel === 1) return first(8, beaver('Save planks and stone for the dam. A miner cuts stone faster: tap Village.'))
 
   const { kitchen, stock, hearts } = state
   if (kitchen.ready) return beaver('Something smells good! Tap the kitchen.')
@@ -90,6 +104,18 @@ export function hintFor(realm: Realm, mode: Mode, { visiting, online }: Social):
   if (countOf(state, 'lodge') === 1) return beaver('There is room for a second lodge now.')
   if (family && canPay(state, family) && !lodge.site) return beaver('Our lodge can grow again!')
   return beaver(cost ? 'Lovely work. Keep the goods floating!' : 'What a valley! Make it as pretty as you like.')
+}
+
+/** While digging the first canals: exactly from where to where. */
+function digging(state: BaseState): Hint | null {
+  const find = (kind: BuildingKind) => state.buildings.find((b) => b.kind === kind && b.level > 0)
+  const [mill, nursery, barn] = [find('sawmill'), find('nursery'), find('barn')]
+  if (state.place !== 'valley' || state.damLevel > 1 || !mill || !nursery || !barn) return null
+  const lack = missing(state, mill)
+  if (lack === 'in') return { who: 'beaver-helper-1-1', step: 3, text: 'Press on the nursery and drag to the sawmill. Let go there.', marks: { [nursery.id]: 'Start here', [mill.id]: 'To here' } }
+  if (lack === 'out') return { who: 'beaver-helper-1-1', step: 4, text: 'Press on the sawmill and drag to the barn. Let go there.', marks: { [mill.id]: 'Start here', [barn.id]: 'To here' } }
+  if (state.buildings.some((b) => b.kind === 'lodge' && b.level > 1)) return null
+  return { who: 'beaver-helper-1-1', text: 'It flows! Tap Done and watch the goods float.', press: ['mode:look'] }
 }
 
 /** Marked rock that nobody can walk up to. */

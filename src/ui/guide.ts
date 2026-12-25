@@ -1,0 +1,46 @@
+import { BALANCE } from '../sim/balance'
+import { button, card, head, title } from './bits'
+
+/** Mouse and keyboard, or fingers? */
+export const byTouch = (): boolean => matchMedia('(pointer: coarse)').matches
+export const lookAround = (): string => (byTouch() ? 'Drag with one finger to look around, and pinch to zoom.' : 'Drag with the mouse to look around and scroll to zoom. The arrow keys work too.')
+
+interface Page {
+  pic: string
+  name: string
+  text: string
+}
+const pages = (): Page[] => [
+  { pic: 'beaver-helper-1-1', name: 'Welcome to the valley!', text: 'I’m your first beaver. Together we turn this quiet valley into a big village. I work by myself: you decide what we build and where.' },
+  { pic: 'sawmill1', name: 'Look, tap, build', text: `${lookAround()} Tap a building or an animal to see what it can do. New buildings are under Build.` },
+  { pic: 'dig', name: 'Canals do the carrying', text: 'A nursery grows logs, a sawmill cuts them into planks. Dig canals between them and to the barn, and the goods float there by themselves.' },
+  { pic: 'beaver-guard-1-1', name: 'I’ll show you the way', text: 'Follow my advice at the top of the screen. The button you need lights up. Nothing can go wrong: your valley is never lost, and everything can be moved.' },
+]
+
+/** A short introduction for a new village. */
+export function intro(at: number): string {
+  const all = pages()
+  const page = all[at] ?? all[0]!
+  const last = at >= all.length - 1
+  return head(page.pic, page.name, page.text) + `<div class="dots" role="img" aria-label="Page ${at + 1} of ${all.length}">${all.map((_, i) => `<i class="${i === at ? 'on' : ''}"></i>`).join('')}</div>` +
+    `<div class="row">${last ? '' : button('close', 'Skip', true, 'plain')}${last ? button('close', 'Let’s build!') : button(`open:intro:${at + 1}`, 'Next')}</div>`
+}
+
+/** Always there to read back, from the menu. */
+export function help(): string {
+  const topics: [string, string, string][] = [
+    ['dig', 'Moving around', lookAround()],
+    ['nursery1', 'Goods', 'A canal starts where you start dragging and flows to where you let go. Nursery to sawmill to barn is the first chain. Machines need green, watered land near the dam.'],
+    ['beaver-lumberjack-1-1', 'Jobs', 'Helpers do a bit of everything. Under Village you put animals in a guild, where they work faster and get better with practice.'],
+    ['lodge2', 'Growing', 'Upgrade a lodge and the family gets bigger. Upgrade the barn to store more.'],
+    ['dam', 'The dam', 'A higher dam waters more land and allows more buildings. Level 2 also brings a visitor and the way to the cave.'],
+    ['tower1', 'Nights', 'In the valley you choose when night falls. Watchtowers and guards chase the foxes off, walls slow them down. Every fifth night won gives a charm.'],
+    ['portal-tunnel', 'Outposts', `The cave and the snow have better goods, but raiders come by themselves once an hour of play. Lose ${BALANCE.outpost.hold} nights in a row and the outpost is gone. Connect it with a tunnel to share goods.`],
+    ['lodge3', 'Colony', 'Play with friends: visit them, send goods and lend each other guards.'],
+  ]
+  return title('How to play', 'The game goes on while you read, and your village earns goods while you are away.') + topics.map(([pic, name, text]) => card(pic, name, text)).join('') +
+    `<div class="row">${button('close', 'Back to the village')}</div>`
+}
+
+export const menu = (): string =>
+  title('Menu') + `<div class="row">${button('open:help', 'How to play')}</div><div class="row">${button('open:intro:0', 'See the introduction again', true, 'plain')}</div><div class="row">${button('open:restart', 'Start a new game', true, 'plain')}</div>`

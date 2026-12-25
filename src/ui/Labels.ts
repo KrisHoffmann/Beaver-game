@@ -18,12 +18,13 @@ export class Labels {
 
   constructor(private readonly parent: HTMLElement) {}
 
-  update(state: BaseState, screen: (spot: Spot) => { x: number; y: number }): void {
+  update(state: BaseState, screen: (spot: Spot) => { x: number; y: number }, marks: Record<number, string> = {}): void {
     const wanted = new Map<string, { html: string; at: Spot }>()
     for (const b of state.buildings) {
       const middle = BUILDINGS[b.kind].size / 2
       const at = { x: b.x + middle, y: middle * 1.5 + 0.5, z: b.y + middle }
-      if (b.site) wanted.set(`${b.id}`, { at, html: `${b.site.repair ? '<b class="warn">Damaged</b>' : ''}<div class="bar"><i style="width:${(b.site.done / b.site.trips) * 100}%"></i></div>` })
+      if (marks[b.id]) wanted.set(`${b.id}`, { at, html: `<b class="here">${marks[b.id]}</b>` })
+      else if (b.site) wanted.set(`${b.id}`, { at, html: `${b.site.repair ? '<b class="warn">Damaged</b>' : ''}<div class="bar"><i style="width:${(b.site.done / b.site.trips) * 100}%"></i></div>` })
       else if (state.raid || !RECIPES[b.kind].makes.length || (b.kind === 'holt' && !otterHere(state))) continue
       else if (!isActive(state, b)) wanted.set(`${b.id}`, { at, html: '<b class="warn">Too dry</b>' })
       else {

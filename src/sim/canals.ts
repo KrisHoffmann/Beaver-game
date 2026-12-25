@@ -1,4 +1,5 @@
 import { canDig, isSource, machineOn, type BaseState, type Building } from './base'
+import { BUILDINGS } from './catalog'
 import { DIRS, dirBetween, neighbour, opposite, sameTile, tileIndex, type Tile } from './map'
 
 /**
@@ -86,4 +87,46 @@ export function drawCanal(state: BaseState, path: readonly Tile[]): BaseState {
     }
   }
   return { ...state, canals }
+}
+
+/**
+ * The drag so far, up to where the finger is now. On top of another building it always connects the two:
+ * when the drawn line does not get there, the canal finds its own way around.
+ */
+export function dragPath(state: BaseState, path: readonly Tile[], target: Tile): Tile[] {
+  const drawn = extendPath(state, path, target)
+  const from = path[0] && machineOn(state, path[0])
+  const to = machineOn(state, target)
+  if (!from || !to || from === to) return drawn
+  const there = machineOn(state, drawn[drawn.length - 1]!) === to && drawn.some((t) => canDig(state, t))
+  return there ? drawn : (wayAround(state, from, to) ?? drawn)
+}
+
+/** Shortest new canal between two buildings that leaves other canals alone. */
+function wayAround(state: BaseState, from: Building, to: Building): Tile[] | null {
+  const free = (t: Tile) => canDig(state, t) && !state.canals[tileIndex(t)]
+  const came = new Map<number, Tile | null>()
+  const queue: Tile[] = []
+  const { size } = BUILDINGS[from.kind]
+  for (let i = 0; i < size * size; i++) {
+    const tile = { x: from.x + (i % size), y: from.y + Math.floor(i / size) }
+    came.set(tileIndex(tile), null)
+    queue.push(tile)
+  }
+  for (let at = queue.shift(); at; at = queue.shift()) {
+    const inside = machineOn(state, at) === from
+    for (const d of DIRS) {
+      const next = neighbour(at, d)
+      const arrived = !inside && machineOn(state, next) === to
+      if (came.has(tileIndex(next)) || (!arrived && !free(next))) continue
+      came.set(tileIndex(next), at)
+      if (!arrived) queue.push(next)
+      else {
+        const way: Tile[] = []
+        for (let t: Tile | null | undefined = next; t; t = came.get(tileIndex(t))) way.unshift(t)
+        return way
+      }
+    }
+  }
+  return null
 }

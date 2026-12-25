@@ -43,6 +43,13 @@ img { display: block; pointer-events: none; object-fit: contain; }
 .card.form { align-items: end; } .card .two { grid-template-columns: 1fr 1fr; gap: 6px; } .card .wide { gap: 6px; }
 .guest .row { margin-top: 8px; } .guest .btn { padding: 6px 8px; } .visiting .stock { display: none; }
 
+/* Learning the game */
+.say small { display: block; color: #45621f; font-size: 13px; letter-spacing: .02em; }
+.point { position: relative; outline: 3px solid var(--gold); outline-offset: 1px; animation: glow 1s ease-in-out infinite; }
+@keyframes glow { 50% { outline-color: #fff6dc; box-shadow: 0 0 0 6px rgb(224 166 60 / .55); } }
+.tag .here { background: var(--gold); border-color: var(--ink); font-size: 16px; animation: ready 1s ease-in-out infinite; }
+.dots { display: flex; justify-content: center; gap: 7px; margin-top: 14px; } .dots i { width: 11px; height: 11px; border: 2px solid var(--ink); background: #cbb88f; } .dots .on { background: var(--gold); }
+
 /* Timber frames with stepped corners, like the blocks of the world */
 .pill, .square, .say p, nav, .placing, .map, .btn, .sheet, .card, .tile, .tag b, .shelf div {
   border-radius: 3px; border: 2px solid var(--ink);
@@ -132,4 +139,4 @@ h2 + .sub { padding-right: 46px; }
 
 @media (max-width: 370px) { .placing { gap: 6px; padding: 8px; } .placing .btn.go { padding: 6px 9px; } .tile img { width: 66px; height: 66px; } }
 @media (max-height: 560px) { .say { display: none; } }
-@media (prefers-reduced-motion: reduce) { .charm, .night.cards { animation: none; } .tool.ready { animation: none; } .sheet, .scrim { transition: none; } }
+@media (prefers-reduced-motion: reduce) { .charm, .night.cards, .point, .tag .here { animation: none; } .tool.ready { animation: none; } .sheet, .scrim { transition: none; } }

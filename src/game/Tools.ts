@@ -1,7 +1,7 @@
 import { sfx } from '../sfx'
-import { buildingOn, type BaseState } from '../sim/base'
+import { buildingOn, isActive, makeBuilding, type BaseState } from '../sim/base'
 import { clearTile, fits, markRock, moveBuilding, placeBuilding, placeDecor } from '../sim/build'
-import { completePath, drawCanal, extendPath } from '../sim/canals'
+import { completePath, dragPath, drawCanal, extendPath } from '../sim/canals'
 import { BUILDINGS, type BuildingKind } from '../sim/catalog'
 import { isLand, tileIndex, type Tile } from '../sim/map'
 import type { Ghost } from '../world/Marks'
@@ -11,11 +11,17 @@ import { ROCK_HEIGHT } from '../world/land'
 import type { Screen } from './Controls'
 import type { Mode } from './mode'
 
+/** Tiles between a suggested place and other buildings. */
+const ROOM = 2
+/** Pixels between a sign above a building and the building itself. */
+const SIGN = 34
+
 /** Everything a finger can do to the map: digging, clearing, decorating and placing. */
 export class Tools {
   mode: Mode = { kind: 'look' }
   path: Tile[] = []
   private marking = true
+  private finger: Screen | null = null
   /** Distance between the finger and the corner of the building being placed. */
   private grip: { x: number; z: number } | null = null
 
@@ -53,20 +59,24 @@ export class Tools {
     this.use({ kind: 'look' })
   }
 
-  /** Free place closest to the middle of the screen, preferably not hidden behind a roof. */
+  /** Free place closest to the middle of the screen: watered, with room for canals around it, and not hidden behind a roof. */
   freeSpot(kind: BuildingKind): Tile {
     const { x, z } = this.world.rig.target
     const from = { x: Math.round(x - 0.5), y: Math.round(z - 0.5) }
     const { size } = BUILDINGS[kind]
+    let cramped: Tile | null = null
     let hidden: Tile | null = null
     for (let r = 0; r < 12; r++) for (let dy = -r; dy <= r; dy++) for (let dx = -r; dx <= r; dx++) {
       const at = { x: from.x + dx, y: from.y + dy }
       if (Math.max(Math.abs(dx), Math.abs(dy)) !== r || !isLand(at) || !fits(this.base, kind, at)) continue
       const inView = Array.from({ length: size * 2 }, (_, i) => ({ x: at.x + (i % size), y: at.y + size + Math.floor(i / size) })).every((t) => !buildingOn(this.base, t))
-      if (inView) return at
+      const watered = isActive(this.base, makeBuilding(0, kind, at, 1))
+      const roomy = this.base.buildings.every((b) => at.x >= b.x + BUILDINGS[b.kind].size + ROOM || b.x >= at.x + size + ROOM || at.y >= b.y + BUILDINGS[b.kind].size + ROOM || b.y >= at.y + size + ROOM)
+      if (inView && watered && roomy) return at
+      if (inView) cramped ??= at
       hidden ??= at
     }
-    return hidden ?? from
+    return cramped ?? hidden ?? from
   }
 
   tileAt({ x, y }: Screen): Tile | null {
@@ -99,7 +109,7 @@ export class Tools {
       this.marking = rock !== 2
       return true
     }
-    if (mode.kind === 'dig') this.path = extendPath(this.base, [], tile)
+    if (mode.kind === 'dig') this.path = extendPath(this.base, [], this.dock(at) ?? this.dock({ x: at.x, y: at.y + SIGN }) ?? tile)
     // Starting on a rock or tree moves the camera instead.
     return mode.kind !== 'dig' || this.path.length > 0
   }
@@ -112,9 +122,10 @@ export class Tools {
       return
     }
     const tile = this.tileAt(at)
+    this.finger = at
     if (!tile) return
     if (this.mode.kind === 'dig') {
-      const next = extendPath(this.base, this.path, tile)
+      const next = dragPath(this.base, this.path, tile)
       if (next.length !== this.path.length) sfx.tap()
       this.path = next
     } else this.edit(tile, false)
@@ -126,8 +137,15 @@ export class Tools {
     sfx.tap()
   }
 
+  /** The building that is seen under the finger, also when that is its roof. */
+  private dock({ x, y }: Screen): Tile | null {
+    const b = this.world.buildingAt(this.base, x, y)
+    return b && { x: b.x, y: b.y }
+  }
+
   end(): void {
-    const path = this.path
+    const goal = this.mode.kind === 'dig' && this.finger ? this.dock(this.finger) ?? this.dock({ x: this.finger.x, y: this.finger.y + SIGN }) : null
+    const path = goal ? dragPath(this.base, this.path, goal) : this.path
     this.cancel()
     if (path.length < 2 || !this.change(drawCanal(this.base, completePath(this.base, path)))) return
     sfx.splash()
@@ -136,6 +154,7 @@ export class Tools {
 
   cancel(): void {
     this.path = []
+    this.finger = null
     this.grip = null
   }
 

@@ -12,7 +12,7 @@ import { BALANCE } from '../sim/balance'
 import { comeBack, evacuate, lastStand } from '../sim/refuge'
 import { chooseCharm, raiseGuild, staffGuild, type Trade } from '../sim/village'
 import type { PlaceId } from '../sim/lands'
-import { loadGame, saveGame } from '../storage'
+import { loadGame, needsIntro, saveGame } from '../storage'
 import { Labels } from '../ui/Labels'
 import { MiniMap } from '../ui/MiniMap'
 import { Ui } from '../ui/Ui'
@@ -26,8 +26,7 @@ import { damParty, harvest, react, smallParty } from './effects'
 import type { Mode } from './mode'
 
 const WARN = BALANCE.outpost.warnSeconds
-/** What a guest may do. */
-const VISITOR = ['net', 'go', 'opened']
+const VISITOR = ['net', 'go', 'opened'] // What a guest may do.
 const freshStart = () => newRealm(Date.now(), Math.floor(Math.random() * 2 ** 31))
 
 /** Connects the rules, the 3D world, the interface and the player's fingers. */
@@ -94,9 +93,11 @@ export class Game {
     }
     this.controls.update(seconds)
     this.world.update(this.base, seconds, this.time, this.tools.path, this.tools.ghost(), connections(this.shown))
-    this.labels.update(this.base, (spot) => this.world.rig.screen(spot))
+    const hint = hintFor(this.shown, this.tools.mode, this.colony.social)
+    this.labels.update(this.base, (spot) => this.world.rig.screen(spot), hint.marks)
     this.map.update(this.base, this.world.rig.corners(), this.time)
-    this.ui.update(this.shown, this.tools.mode, hintFor(this.shown, this.tools.mode, this.colony.social), this.colony.social)
+    this.ui.update(this.shown, this.tools.mode, hint, this.colony.social)
+    if (!visit && !this.ui.isOpen && needsIntro(this.realm)) this.ui.open('intro:0')
   }
 
   /** What happens in places that are out of sight. */

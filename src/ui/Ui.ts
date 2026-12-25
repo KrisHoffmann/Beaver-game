@@ -7,7 +7,7 @@ import { foxesKnow } from '../sim/raid'
 import { all, here, type Realm } from '../sim/realm'
 import { isMuted, sfx, toggleMute } from '../sfx'
 import type { Mode } from '../game/mode'
-import type { Hint } from './hint'
+import { STEPS, type Hint } from './hint'
 import { develop, pic, sign } from './pics'
 import { esc, price } from './bits'
 import type { Social } from './colony'
@@ -108,12 +108,13 @@ export class Ui {
       if (now > (this.lastStock[good] ?? now)) this.pop(this.part('stock').querySelector(`[data-good="${good}"]`))
       this.lastStock[good] = now
     }
-    this.set('say', `${pic(hint.who)}<p>${hint.text}</p>`)
+    this.set('say', `${pic(hint.who)}<p>${hint.step ? `<small>Step ${hint.step} of ${STEPS}</small>` : ''}${hint.text}</p>`)
     this.set('mute', sign(isMuted() ? 'mute' : 'sound', isMuted() ? 'Turn sound on' : 'Turn sound off'))
     this.set('side', social.visiting ? '' : sideButtons(realm, state, social))
     this.root.classList.toggle('visiting', Boolean(social.visiting))
     this.set('bar', social.visiting ? guestBar(realm, social.visiting) : bar(state, mode))
 
+    this.light(hint.press ?? [])
     if (!this.sheet) return
     this.set('content', sheetHtml(this.sheet, realm, this.message, social))
     const progress = this.root.querySelector<HTMLElement>('[data-cooking]')
@@ -149,6 +150,12 @@ export class Ui {
       if (input.name === focus) input.focus()
     }
     develop(this.part(name))
+  }
+
+  /** Let the buttons glow that the advice is about. */
+  private light(actions: string[]): void {
+    this.root.querySelectorAll('.point').forEach((e) => !actions.includes(e.getAttribute('data-act')!) && e.classList.remove('point'))
+    for (const action of actions) this.root.querySelector(`[data-act="${action}"]:not(.point)`)?.classList.add('point')
   }
 
   private inputs(): HTMLInputElement[] {

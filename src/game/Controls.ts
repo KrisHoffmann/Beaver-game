@@ -16,6 +16,10 @@ export interface Gestures {
 }
 
 const TAP_DISTANCE = 9
+/** Looking around with the keyboard: arrows or WASD. */
+const KEYS: Record<string, readonly [number, number]> = {
+  ArrowLeft: [-1, 0], KeyA: [-1, 0], ArrowRight: [1, 0], KeyD: [1, 0], ArrowUp: [0, -1], KeyW: [0, -1], ArrowDown: [0, 1], KeyS: [0, 1],
+}
 
 /** Turns touches, mouse and wheel into camera movement, taps and drags. */
 export class Controls {
@@ -23,6 +27,8 @@ export class Controls {
   private start: Screen = { x: 0, y: 0 }
   private moved = false
   private drawing = false
+  private looking = false
+  private readonly keys = new Set<string>()
   private lastMove = 0
   private velocity = { x: 0, z: 0 }
 
@@ -35,10 +41,20 @@ export class Controls {
       e.preventDefault()
       rig.zoomBy(Math.exp(Math.max(-60, Math.min(60, e.deltaY)) * 0.003), this.point(e))
     }, { passive: false })
+    area.addEventListener('contextmenu', (e) => e.preventDefault())
+    window.addEventListener('keydown', (e) => {
+      if (e.target instanceof HTMLInputElement || e.ctrlKey || e.metaKey || e.altKey) return
+      if (KEYS[e.code]) this.keys.add(e.code)
+      if (e.key === '+' || e.key === '=') rig.zoomBy(0.85)
+      if (e.key === '-') rig.zoomBy(1.18)
+    })
+    window.addEventListener('keyup', (e) => this.keys.delete(e.code))
+    window.addEventListener('blur', () => this.keys.clear())
   }
 
   /** While drawing near the edge of the screen, the camera moves along. */
   update(seconds: number): void {
+    for (const key of this.keys) this.rig.moveBy(KEYS[key]![0] * seconds * 14, KEYS[key]![1] * seconds * 14)
     const finger = this.drawing && this.moved ? [...this.fingers.values()][0] : undefined
     if (!finger) return
     const { width, height } = this.area.getBoundingClientRect()
@@ -68,7 +84,9 @@ export class Controls {
     this.start = at
     this.moved = false
     this.velocity = { x: 0, z: 0 }
-    this.drawing = this.gestures.begin(at)
+    // The right or middle mouse button always looks around, whatever tool is in use.
+    this.drawing = e.button === 0 && this.gestures.begin(at)
+    this.looking = e.button !== 0
   }
 
   private move(e: PointerEvent): void {
@@ -103,6 +121,7 @@ export class Controls {
   private up(e: PointerEvent, complete: boolean): void {
     if (!this.fingers.delete(e.pointerId) || this.fingers.size > 0) return
     if (!complete) this.gestures.cancel()
+    else if (!this.moved && this.looking) this.gestures.cancel()
     else if (!this.moved) {
       this.gestures.tap(this.start)
       this.gestures.cancel()
