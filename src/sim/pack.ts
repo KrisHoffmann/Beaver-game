@@ -17,7 +17,7 @@ interface Traits {
 export const TRAITS: Record<RaiderKind, Traits> = {
   thief: { health: 1, speed: 1, bite: 1, wants: ['barn'], from: 1, every: 1 },
   boar: { health: 1.8, speed: 0.75, bite: 2, wants: ['sawmill', 'nursery', 'berries', 'kitchen', 'workshop', 'smithy', 'wheelwright'], from: 3, every: 3 },
-  badger: { health: 1.3, speed: 0.95, bite: 3, wants: ['tower'], from: 5, every: 4 },
+  badger: { health: 1.3, speed: 0.95, bite: 3, wants: ['tower', 'catapult'], from: 5, every: 4 },
   // Goes for the walls themselves.
   ram: { health: 1.5, speed: 1.1, bite: 8, wants: [], from: 6, every: 6 },
 }

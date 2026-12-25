@@ -3,7 +3,8 @@ import { isFree, makeBuilding, newBase, type BaseState, type Building, type Cana
 import { JOBS, growFamily, newBeaver, type Beaver } from './beaver'
 import { CHARMS } from './charms'
 import { BUILDINGS, BUILDING_KINDS, DECOR_KINDS, FAMILY, HOMES, type BuildingKind } from './catalog'
-import { DISHES, FRIENDS, GOODS, RAW_GOODS, type RawGood } from './goods'
+import { DISHES, FRIENDS, GOODS, RAW_GOODS, type Amounts, type RawGood } from './goods'
+import type { Market } from './market'
 import { COLS, DAM_LEFT, DAM_RIGHT, DAM_ROW, FIRST_BUILD_ROW, ROWS, isLand, tileAt, type Dir } from './map'
 import { LANDS, PLACES, type PlaceId } from './lands'
 import { plainName } from './parcels'
@@ -60,6 +61,7 @@ function shared(value: unknown): Shared {
     turn: whole(from.turn, 0, 1e9, 0),
     guilds: amounts(TRADES, from.guilds, BALANCE.guild.most),
     offer: offer.length ? offer : null,
+    colony: whole(from.colony, 0, BALANCE.colony.stages, 0),
     charms: list(from.charms).filter(isRecord).flatMap((c) => ids([c.id]).map((id) => ({ id, left: c.left === null ? null : whole(c.left, 1, 99, 1) }))),
   }
 }
@@ -120,6 +122,8 @@ function read(saved: Record<string, unknown>, now: number, place: PlaceId, commo
     // A raid is not saved: closing the game sends the foxes home.
     nights: whole(saved.nights, 0, 9999, 0),
     raid: null,
+    calendar: number(saved.calendar, 0, BALANCE.season.seconds * 4, 0),
+    market: market(saved.market),
     prowl: number(saved.prowl, 0, BALANCE.day.seconds, BALANCE.day.seconds),
     rubble: list(saved.rubble).flatMap((r) => {
       const kind = isRecord(r) && DECOR_KINDS.find((k) => k === r.kind)
@@ -132,7 +136,7 @@ function read(saved: Record<string, unknown>, now: number, place: PlaceId, commo
     updatedAt: number(saved.updatedAt, 0, now, now),
   }
   // Ids must stay unique, and every lodge must have its family, whatever the save says.
-  state.nextId = Math.max(state.nextId, ...[...state.buildings, ...state.beavers].map((o) => o.id + 1))
+  state.nextId = Math.max(state.nextId, ...[...state.buildings, ...state.beavers, ...state.market.orders].map((o) => o.id + 1))
   for (const lodge of state.buildings) if (HOMES[lodge.kind] && lodge.level > 0) growFamily(state, lodge)
   return state
 }
@@ -194,6 +198,17 @@ function company(value: Record<string, unknown>): Partial<Beaver> {
   }
 }
 
+function market(value: unknown): Market {
+  const from = isRecord(value) ? value : {}
+  const some = (v: unknown): Amounts => Object.fromEntries(Object.entries(amounts(GOODS, v, 9999)).filter(([, n]) => n > 0))
+  return {
+    done: whole(from.done, 0, 1e6, 0),
+    wait: number(from.wait, 0, BALANCE.market.declineSeconds, 5),
+    orders: list(from.orders).filter(isRecord).slice(0, BALANCE.market.orders)
+      .map((o) => ({ id: whole(o.id, 1, 1e9, 1), wants: some(o.wants), gives: some(o.gives) })).filter((o) => Object.keys(o.wants).length > 0),
+  }
+}
+
 function kitchen(value: unknown): Kitchen {
   const from = isRecord(value) ? value : {}
   const dish = (v: unknown) => DISHES.find((d) => d === v) ?? null
@@ -212,6 +227,7 @@ function canal(value: unknown): Canal | null {
   return {
     dir: value.dir,
     inlets: list(value.inlets).filter(isDir),
+    fork: isRecord(value.fork) && isDir(value.fork.dir) ? { dir: value.fork.dir, only: isRaw(value.fork.only) ? value.fork.only : null, next: value.fork.next === true } : null,
     item: isRaw(item.kind) && isDir(item.from) ? { kind: item.kind, from: item.from, progress: number(item.progress, 0, 1, 0) } : null,
   }
 }

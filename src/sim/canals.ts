@@ -1,6 +1,6 @@
 import { canDig, isSource, machineOn, type BaseState, type Building } from './base'
 import { BUILDINGS } from './catalog'
-import { DIRS, dirBetween, neighbour, opposite, sameTile, tileIndex, type Tile } from './map'
+import { DIRS, dirBetween, neighbour, opposite, sameTile, tileIndex, type Dir, type Tile } from './map'
 
 /**
  * Extend a dragged path towards the finger, one tile at a time.
@@ -64,6 +64,13 @@ export function completePath(state: BaseState, drawn: readonly Tile[]): Tile[] {
   return path.length > 1 ? path : []
 }
 
+function branches(state: BaseState, at: Tile, dir: Dir): boolean {
+  const canal = state.canals[tileIndex(at)]!
+  const ahead = neighbour(at, canal.dir)
+  const aside = state.canals[tileIndex(neighbour(at, dir))]
+  return canal.dir !== dir && !canal.inlets.includes(dir) && aside?.dir !== opposite(dir) && Boolean(state.canals[tileIndex(ahead)] ?? machineOn(state, ahead))
+}
+
 /** Dig canals along a path. Ending on an existing canal joins it without turning it. */
 export function drawCanal(state: BaseState, path: readonly Tile[]): BaseState {
   if (path.length < 2) return state
@@ -75,12 +82,14 @@ export function drawCanal(state: BaseState, path: readonly Tile[]): BaseState {
     if (dir === null) return state
 
     const canalA = canals[tileIndex(a)]
-    if (canDig(state, a)) {
+    // Out of a canal that already leads somewhere: goods split up, and the old way stays.
+    if (i === 1 && canalA && branches(state, a, dir)) canals[tileIndex(a)] = { ...canalA, fork: { dir, only: canalA.fork?.only ?? null, next: false } }
+    else if (canDig(state, a)) {
       const inlets = (canalA?.inlets ?? []).filter((d) => d !== dir)
-      canals[tileIndex(a)] = { item: canalA?.item ?? null, inlets, dir }
+      canals[tileIndex(a)] = { item: canalA?.item ?? null, inlets, dir, fork: canalA?.dir === dir ? canalA.fork : null }
     }
     if (canDig(state, b)) {
-      const canalB = canals[tileIndex(b)] ?? { dir, inlets: [], item: null }
+      const canalB = canals[tileIndex(b)] ?? { dir, inlets: [], item: null, fork: null }
       const side = opposite(dir)
       const connect = machineOn(state, a) !== null && canalB.dir !== side && !canalB.inlets.includes(side)
       canals[tileIndex(b)] = connect ? { ...canalB, inlets: [...canalB.inlets, side] } : canalB

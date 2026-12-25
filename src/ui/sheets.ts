@@ -2,13 +2,14 @@ import { BALANCE } from '../sim/balance'
 import { canPay, canRaiseDam, damCost, damNightsLeft, isActive, otterHere, storageCap, type BaseState, type Building } from '../sim/base'
 import { frontsOf } from '../sim/fronts'
 import { packOf } from '../sim/pack'
-import { belongs, broken, countOf, limitOf, repairCost, upgradeCost } from '../sim/build'
+import { belongs, broken, countOf, limitOf, placeCost, repairCost, unlocks, upgradeCost } from '../sim/build'
 import { BUILDINGS, BUILDING_KINDS, DECOR, DECOR_KINDS, HOMES } from '../sim/catalog'
 import { DISHES, FAVOURITE, GOODS, type Dish } from '../sim/goods'
 import { lastStand } from '../sim/refuge'
 import { chiefComes, isEarly, packSize, rewardFor } from '../sim/raid'
 import { here, type Outpost, type Realm } from '../sim/realm'
 import { RECIPES, missing } from '../sim/status'
+import { reachOf } from '../sim/watch'
 import { rubbleCost } from '../sim/walls'
 import { cargo, recipe, waiting, wall } from './machines'
 import { button, card, gift, head, list, price, title } from './bits'
@@ -18,11 +19,13 @@ import { news } from './news'
 import { animal, charms, guild, member, village } from './guilds'
 import { account, colony, forget, leave, login, parcels, send, type Social } from './colony'
 import { pic, sign } from './pics'
+import { attack, project, raided, raids } from './together'
+import { canal, market, season } from './trade'
 import { refuge } from './refuge'
 import { fallen, link, world } from './places'
 import { BUILDING_WORDS, DECOR_WORDS, GOOD_NAMES, LODGE_NEXT, PLACE_WORDS } from './words'
 
-export type Sheet = 'build' | 'dam' | 'village' | 'otter' | 'menu' | 'hello' | 'welcome' | 'night' | 'dawn' | 'walrus' | 'charms' | 'world' | 'fallen' | 'help' | 'lessons' | 'restart' | `intro:${number}` | `news:${number}` | 'colony' | 'login' | 'account' | 'parcels' | 'leave' | 'forget' | `send:${string}` | `refuge:${string}` | `link:${string}` | `guild:${string}` | `building:${number}` | `wall:${number}` | `beaver:${number}`
+export type Sheet = 'build' | 'dam' | 'village' | 'otter' | 'menu' | 'hello' | 'welcome' | 'night' | 'dawn' | 'walrus' | 'charms' | 'world' | 'fallen' | 'help' | 'lessons' | 'restart' | `intro:${number}` | `news:${number}` | 'market' | 'season' | 'project' | 'raids' | 'raided' | `attack:${string}` | `canal:${number}` | 'colony' | 'login' | 'account' | 'parcels' | 'leave' | 'forget' | `send:${string}` | `refuge:${string}` | `link:${string}` | `guild:${string}` | `building:${number}` | `wall:${number}` | `beaver:${number}`
 
 export function sheetHtml(sheet: Sheet, realm: Realm, message: string, social: Social): string {
   const state = here(realm)
@@ -39,6 +42,13 @@ export function sheetHtml(sheet: Sheet, realm: Realm, message: string, social: S
     case 'link': return link(realm, id as Outpost)
     case 'fallen': return fallen(realm)
     case 'refuge': return refuge(realm, id as Outpost, Boolean(social.online.colony))
+    case 'market': return market(state)
+    case 'season': return season(state)
+    case 'canal': return canal(state, Number(id))
+    case 'project': return project(social)
+    case 'attack': return attack(social, id)
+    case 'raided': return raided(social)
+    case 'raids': return raids(social)
     case 'colony': return colony(social)
     case 'send': return send(social, id)
     case 'parcels': return parcels(social)
@@ -75,7 +85,7 @@ export function sheetHtml(sheet: Sheet, realm: Realm, message: string, social: S
 
 function build(state: BaseState): string {
   const cards = BUILDING_KINDS.filter((k) => k !== 'holt' && k !== 'walrus' && belongs(state, k)).map((kind) => {
-    const cost = BUILDINGS[kind].costs[0]!
+    const cost = placeCost(state, kind)
     const [count, limit] = [countOf(state, kind), limitOf(state, kind)]
     const later = BUILDINGS[kind].limit.findIndex((n) => n > count)
     const full = count >= limit
@@ -85,7 +95,7 @@ function build(state: BaseState): string {
   })
   const decor = DECOR_KINDS.map((kind) =>
     `<button class="tile small" data-act="decor:${kind}" ${canPay(state, DECOR[kind]) ? '' : 'aria-disabled="true"'}>${pic(kind)}<b>${DECOR_WORDS[kind].name}</b><div class="chips">${price(state, DECOR[kind])}</div></button>`)
-  return title('Build') + `<div class="tiles">${cards.join('')}</div><h3 class="part">Walls, paths and decoration</h3><div class="tiles">${decor.join('')}</div>`
+  return title('Build', 'The first of a kind is cheap. Every next one costs more.') + `<div class="tiles">${cards.join('')}</div><h3 class="part">Walls, paths and decoration</h3><div class="tiles">${decor.join('')}</div>`
 }
 
 function building(realm: Realm, state: BaseState, b: Building): string {
@@ -101,7 +111,7 @@ function building(realm: Realm, state: BaseState, b: Building): string {
     : cost
       ? `<div class="card">${pic(`${b.kind}${b.level + 1}`, 'big')}<div><h3>Level ${b.level + 1}</h3><p>${next(b)}</p><div class="chips">${price(state, cost)}</div></div>${button(`upgrade:${b.id}`, 'Upgrade', canPay(state, cost))}</div>`
       : ''
-  return head(`${b.kind}${level}`, name, about) + stars + (trouble ? `<p class="wish">${trouble}</p>` : '') + recipe(b) + cargo(state, b) +
+  return head(`${b.kind}${level}`, name, about) + stars + (trouble ? `<p class="wish">${trouble}</p>` : '') + range(b) + recipe(b) + cargo(state, b) +
     (HOMES[b.kind] ? state.beavers.filter((o) => o.home === b.id).map(member).join('') : '') +
     (b.kind === 'barn' ? shelf(state) : '') + (b.kind === 'kitchen' && b.level > 0 ? recipes(realm, state) : '') +
     (b.kind === 'holt' && otterHere(state) ? `<div class="row">${button('open:otter', 'Visit Olive')}</div>` : '') +
@@ -110,10 +120,16 @@ function building(realm: Realm, state: BaseState, b: Building): string {
     upgrade + `<div class="row">${button(`move:${b.id}`, `${sign('move')} Move`, true, 'plain')}${button(`turn:${b.id}`, `${sign('turn')} Turn`, true, 'plain')}</div>`
 }
 
+const range = (b: Building): string => {
+  const reach = reachOf(b.kind, b.level)
+  return reach ? `<p class="wish">Reaches <b>${reach} tiles</b>. The circle on the ground shows how far; outside it, this building does nothing.</p>` : ''
+}
+
 function next(b: Building): string {
   if (HOMES[b.kind]) return LODGE_NEXT[b.level - 1] ?? ''
   if (b.kind === 'barn') return `Holds ${BALANCE.barnSpace[b.level]} of everything.`
-  if (b.kind === 'tower') return 'Throws harder and further.'
+  const reach = reachOf(b.kind, b.level + 1)
+  if (reach) return `${b.kind === 'hive' ? 'More bees' : b.kind === 'beacon' ? 'A brighter fire' : 'Throws harder'}, and reaches ${reach} tiles.`
   if (b.kind === 'guild') return `Guilds can reach level ${(b.level + 1) * BALANCE.guild.levelsPerHall}.`
   return `Works ${Math.round(BALANCE.machineSpeedPerLevel * b.level * 100)}% faster than at first.`
 }
@@ -151,7 +167,8 @@ function dam(state: BaseState): string {
   const levels = BALANCE.waterWidth.map((_, i) => `<i class="${i < state.damLevel ? 'on' : ''}"></i>`).join('')
   return head('dam', `Dam level ${state.damLevel}`, after ?? 'As high as it goes. The whole valley has water!') + `<div class="gauge" aria-hidden="true">${levels}</div>` +
     (cost && nights ? `<p class="wish">First survive ${nights} more ${nights === 1 ? 'night' : 'nights'}. A bigger village must be able to defend itself.</p>` : '') +
-    (cost ? `<div class="row">${price(state, cost)}${button('dam', 'Raise the dam', canRaiseDam(state))}</div>` : '')
+    (cost ? `<div class="row">${price(state, cost)}${button('dam', 'Raise the dam', canRaiseDam(state))}</div>` : '') +
+    (cost ? `<h3 class="part">New at level ${state.damLevel + 1}</h3><div class="tiles goods">${unlocks(state).map((u) => `<div class="tile small still ${u.fresh ? 'fresh' : ''}">${pic(`${u.kind}1`)}<b>${BUILDING_WORDS[u.kind].name}</b><small>${u.fresh ? 'New!' : `${u.more} more`}</small></div>`).join('')}</div>` : '')
 }
 
 /** Where they will come from, so the player can prepare. */

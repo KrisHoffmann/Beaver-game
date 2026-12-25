@@ -1,8 +1,10 @@
 import { BALANCE } from '../sim/balance'
-import { canRaiseDam, type BaseState } from '../sim/base'
-import { fits } from '../sim/build'
-import { BUILDINGS, DECOR } from '../sim/catalog'
+import { canPay, canRaiseDam, type BaseState } from '../sim/base'
+import { fits, placeCost } from '../sim/build'
+import { DECOR } from '../sim/catalog'
+import { hasMarket } from '../sim/market'
 import { foxesKnow } from '../sim/raid'
+import { hasSeasons, seasonOf } from '../sim/season'
 import { all, here, type Realm } from '../sim/realm'
 import { isMuted, sfx, toggleMute } from '../sfx'
 import type { Mode } from '../game/mode'
@@ -13,6 +15,7 @@ import { byTouch } from './guide'
 import { inBar, ledger, stockBar } from './ledger'
 import { Rates } from './rates'
 import type { Social } from './colony'
+import { SEASON_WORDS } from './trade'
 import { sheetHtml, type Sheet } from './sheets'
 import { BUILDING_WORDS, DECOR_WORDS, PLACE_WORDS } from './words'
 import './style.css'
@@ -79,6 +82,9 @@ export class Ui {
     window.addEventListener('keydown', (e) => e.key === 'Escape' && (this.isOpen ? this.close() : this.onAction('mode:look')))
   }
 
+  get showing(): Sheet | null {
+    return this.sheet
+  }
   get isOpen(): boolean {
     return this.sheet !== null
   }
@@ -124,7 +130,7 @@ export class Ui {
     this.set('mute', sign(isMuted() ? 'mute' : 'sound', isMuted() ? 'Turn sound on' : 'Turn sound off'))
     this.set('side', social.visiting ? '' : sideButtons(realm, state, social))
     this.root.classList.toggle('visiting', Boolean(social.visiting))
-    this.set('bar', social.visiting ? guestBar(realm, social.visiting) : bar(state, mode))
+    this.set('bar', social.visiting ? (social.visiting.raid ? raidBar(here(realm), social.visiting.name) : guestBar(realm, social.visiting)) : bar(state, mode))
 
     this.light(hint.press ?? [])
     if (!this.sheet) return
@@ -195,13 +201,17 @@ function sideButtons(realm: Realm, state: BaseState, { online }: Social): string
   const alarm = all(realm).some((p) => p.raid && p !== state)
   const travel = realm.places.valley.damLevel > 1 ? `<button class="night world ${alarm ? 'on' : ''}" data-act="open:world" data-key="O">${sign('world')} ${alarm ? 'Raid!' : 'World'}</button>` : ''
   const cards = state.shared.offer ? `<button class="night cards" data-act="open:charms">${sign('card')} Charm</button>` : ''
-  const friends = `<button class="night friends ${online.parcels.length ? 'news' : ''}" data-act="open:colony">${sign('friends')} ${online.parcels.length ? 'Parcel!' : 'Colony'}</button>`
-  if (!foxesKnow(state)) return travel + friends + cards
+  const friends = `<button class="night friends ${online.parcels.length || online.raids.length ? 'news' : ''}" data-act="${online.raids.length ? 'open:raids' : 'open:colony'}" data-key="L">${sign('friends')} ${online.raids.length ? 'Raided!' : online.parcels.length ? 'Parcel!' : 'Colony'}</button>`
+  const { orders } = state.market
+  const trade = hasMarket(state) ? `<button class="night trade ${orders.some((o) => canPay(state, o.wants)) ? 'news' : ''}" data-act="open:market" data-key="T">${sign('sail')} Trade${orders.length ? ` ${orders.length}` : ''}</button>` : ''
+  const now = seasonOf(state)
+  const year = hasSeasons(state) ? `<button class="night season ${now}" data-act="open:season">${sign(now)} ${SEASON_WORDS[now].name}</button>` : ''
+  if (!foxesKnow(state)) return year + trade + travel + friends + cards
   const night = state.raid
     ? `<div class="night on" role="status">${pic(PLACE_WORDS[state.place].raider)} ${state.raid.foxes.length + state.raid.waiting} left</div>`
     : `<button class="night" data-act="open:night" data-key="N">${sign('moon')} Night ${state.nights + 1}</button>`
   const walls = state.rubble.length ? `<button class="night walls" data-act="rebuild">${pic('wall')} Walls ${state.rubble.length}</button>` : ''
-  return night + walls + travel + friends + cards
+  return year + night + walls + trade + travel + friends + cards
 }
 
 function remembered(): boolean {
@@ -219,6 +229,13 @@ function remember(wide: boolean): void {
   }
 }
 
+/** While raiding a friend: how it goes. */
+function raidBar({ raid }: BaseState, name: string): string {
+  const taken = raid ? Object.values(raid.stolen).reduce((a, b) => a + b, 0) : 0
+  const text = raid ? `${raid.total - raid.chased} of ${raid.total} still going, ${taken} goods taken` : 'The raid is over.'
+  return `<div class="placing guest"><div><b>Raid on ${esc(name)}</b><p>${text}</p>${raid ? '' : '<div class="row"><button class="btn go" data-act="net:home">Go home</button></div>'}</div></div>`
+}
+
 /** While visiting: where to look, and the way home. */
 function guestBar(realm: Realm, { id, name }: { id: string; name: string }): string {
   const places = all(realm)
@@ -232,7 +249,7 @@ function bar(state: BaseState, mode: Mode): string {
     const moving = state.buildings.find((b) => b.id === mode.moving)
     const allowed = fits(state, mode.building, mode.at, moving)
     return `<div class="placing"><button class="btn danger icon" data-act="mode:look" aria-label="Cancel">${sign('close')}</button>
-      <div><b>${BUILDING_WORDS[mode.building].name}</b><div class="chips">${moving ? '<span class="free">Moving is free</span>' : price(state, BUILDINGS[mode.building].costs[0]!)}</div></div>
+      <div><b>${BUILDING_WORDS[mode.building].name}</b><div class="chips">${moving ? '<span class="free">Moving is free</span>' : price(state, placeCost(state, mode.building))}</div></div>
       <button class="btn plain icon" data-act="spin" data-key="R" aria-label="Turn">${sign('turn')}</button>
       <button class="btn go" data-act="confirm" ${allowed ? '' : 'aria-disabled="true"'}>${sign('check')} ${moving ? 'Put here' : 'Build here'}</button></div>`
   }

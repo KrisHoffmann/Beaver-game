@@ -6,6 +6,7 @@ import { COLS, DIRS, ROWS, neighbour, tileIndex, type Tile } from './map'
 import { TRAITS, targets, type RaiderKind } from './pack'
 import { RAIDERS, type Fox, type Raid } from './raid'
 import { bonus } from './village'
+import { slowedBy } from './watch'
 import { beside, findPath, stride } from './walk'
 
 const R = BALANCE.raid
@@ -74,7 +75,7 @@ export function stepFox(draft: BaseState, raid: Raid, fox: Fox, seconds: number)
     if (fox.kind !== 'thief') return smash(draft, raid, fox, seconds)
     fox.work += seconds
     if (fox.work < R.stealSeconds) return
-    fox.loot = grab(draft, fox.chief ? R.loot * 3 : R.loot)
+    fox.loot = grab(draft, fox.chief || raid.squad ? R.loot * 3 : R.loot)
     if (fox.loot) raid.stolen[fox.loot.good] = (raid.stolen[fox.loot.good] ?? 0) + fox.loot.count
     fox.phase = 'out'
     fox.work = 0
@@ -103,7 +104,7 @@ export function stepFox(draft: BaseState, raid: Raid, fox: Fox, seconds: number)
     return
   }
   const swims = draft.canals[tileIndex({ x: Math.round(fox.x), y: Math.round(fox.y) })]
-  if (stride(fox, next, R.speed * RAIDERS[draft.place].speed * TRAITS[fox.kind].speed * (swims ? R.swimSpeed : 1) * (fox.chief ? 0.8 : 1) * seconds)) fox.path.shift()
+  if (stride(fox, next, R.speed * RAIDERS[draft.place].speed * TRAITS[fox.kind].speed * (swims ? R.swimSpeed : 1) * (fox.chief ? 0.8 : 1) * slowedBy(draft, fox) * seconds)) fox.path.shift()
 }
 
 /** Foxes take whatever there is most of. */

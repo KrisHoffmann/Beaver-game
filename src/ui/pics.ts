@@ -5,13 +5,14 @@ import { portalModel } from '../models/portal'
 import { raiderParts } from '../models/raiders'
 import { TOOL_ICONS } from '../models/icons'
 import { goodModel, heartModel } from '../models/nature'
+import { boatModel, forkModel, lighthouseModel } from '../models/shore'
 import { Vox } from '../models/voxel'
 import type { Job } from '../sim/beaver'
 import { DECOR_KINDS, HOMES, type Species, type BuildingKind, type DecorKind } from '../sim/catalog'
 import { GOODS, type Good } from '../sim/goods'
 import type { PlaceId } from '../sim/lands'
 import { buildingShape } from '../world/Village'
-import { blocks } from '../world/view'
+import { blocks, weather } from '../world/view'
 
 const SIZE = 192
 const cache = new Map<string, string>()
@@ -33,7 +34,11 @@ export function photo(name: string): string {
   camera.updateProjectionMatrix()
   camera.position.set(center.x + 6, center.y + 8.5, center.z + 14)
   camera.lookAt(center)
+  // Pictures always show fair weather.
+  const now = [weather.snow.value, weather.autumn.value] as const
+  weather.snow.value = weather.autumn.value = 0
   renderer.render(scene, camera)
+  ;[weather.snow.value, weather.autumn.value] = now
   const url = renderer.domElement.toDataURL()
   scene.remove(model)
   cache.set(name, url)
@@ -82,6 +87,9 @@ function subject(name: string): Group {
   if (name.startsWith('portal')) return add(portalModel(name.endsWith('road') ? 'road' : 'tunnel', 2))
   if (name === 'walrus') return add(walrusModel(new Vox(), 0, 0, 0), 0.3)
   if (name === 'otter') return add(otterModel(), -0.5)
+  if (name === 'boat') return add(boatModel(), -0.4)
+  if (name === 'splitter') return add(forkModel(), 0.5)
+  if (name.startsWith('lighthouse')) return add(lighthouseModel(Number(name.slice(-1))), -0.3)
   if (name === 'heart') return add(heartModel(), 0.3)
   if (name in TOOL_ICONS) return add(TOOL_ICONS[name as keyof typeof TOOL_ICONS](), name === 'dam' ? 0 : 0.35)
   if ((GOODS as readonly string[]).includes(name)) return add(goodModel(name as Good), 0.5)
@@ -111,6 +119,12 @@ const PIXELS = {
   moon: ['..XXX..', '.XXX...', 'XXX....', 'XXX....', 'XXX...X', '.XXXXX.', '..XXX..'],
   turn: ['..XXX.X', '.X...XX', 'X...XXX', 'X......', 'X.....X', '.X...X.', '..XXX..'],
   list: ['X.XXXXX', '.......', 'X.XXXXX', '.......', 'X.XXXXX', '.......', 'X.XXXXX'],
+  spring: ['.......', '.XX.XX.', 'XXX.XXX', '..XXX..', '...X...', '...X...', '..XXX..'],
+  summer: ['...X...', '.X...X.', '..XXX..', 'X.XXX.X', '..XXX..', '.X...X.', '...X...'],
+  autumn: ['...X...', '.X.X.X.', '.XXXXX.', 'XXXXXXX', '..XXX..', '...X...', '...X...'],
+  winter: ['X..X..X', '.X.X.X.', '..XXX..', 'XXXXXXX', '..XXX..', '.X.X.X.', 'X..X..X'],
+  star: ['...X...', '...X...', 'XXXXXXX', '.XXXXX.', '..XXX..', '.XX.XX.', '.X...X.'],
+  sail: ['...X...', '...XX..', '...XXX.', '...XXXX', '...X...', 'XXXXXXX', '.XXXXX.'],
   move: ['...X...', '..XXX..', '.X.X.X.', 'XXXXXXX', '.X.X.X.', '..XXX..', '...X...'],
 }
 /** Small signs drawn in pixels, in the colour of the text. */

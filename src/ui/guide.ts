@@ -37,11 +37,15 @@ export function help(): string {
     ['beaver-lumberjack-1-1', 'Jobs', 'Helpers do a bit of everything. Under Village you put animals in a guild, where they work faster and get better with practice.'],
     ['lodge2', 'Growing', 'Upgrade a lodge and the family gets bigger. Upgrade the barn to store more.'],
     ['workshop1', 'Production lines', 'From dam level 4 you make crates, later tools and wheels. A loading dock ships goods from the barn to a machine. A smithy and a wheelwright need two goods at once.'],
+    ['splitter', 'Splitters', 'Dig a new canal out of a running one to split it. Tap the splitter: goods take turns, or one kind goes to the side.'],
+    ['boat', 'Trade', 'From dam level 2 a boat brings orders. Traders pay with ore, and every five orders you choose a charm. Orders never run out of time.'],
+    ['berries1', 'Seasons', 'From dam level 2 the year turns, a quarter of an hour of play per season. Autumn is harvest time. In winter farms are slow and everybody eats more.'],
     ['berry', 'Food', 'From dam level 3 animals eat fish, berries and clams from the barn. Hungry animals work slower, but nobody ever starves.'],
     ['dam', 'The dam', 'A higher dam waters more land and allows more buildings. Level 2 also brings a visitor and the way to the cave.'],
     ['tower1', 'Nights', 'In the valley you choose when night falls. Watchtowers and guards chase the foxes off, walls slow them down. Click or tap a wall to make it stronger. From dam level 5 a few thieves also come by daylight, so keep somebody on watch. Every fifth night won gives a charm.'],
+    ['tower2', 'How far defences reach', 'Tap a watchtower, or place one, to see its circle. Outside it, it does nothing. Beehives slow raiders down, catapults reach far, and a signal fire makes towers in its circle stronger.'],
     ['portal-tunnel', 'Outposts', `The cave and the snow have better goods, but raiders come by themselves once an hour of play. Lose ${BALANCE.outpost.hold} nights in a row and the outpost is gone. Connect it with a tunnel to share goods.`],
-    ['lodge3', 'Colony', 'Play with friends: visit them, send goods and lend each other guards.'],
+    ['lodge3', 'Colony', 'Play with friends: visit them, send goods and lend each other guards. Build the lighthouse together, and raid each other for fun if you both switch that on.'],
   ]
   return title('How to play', 'The game goes on while you read, and your village earns goods while you are away.') + topics.map(([pic, name, text]) => card(pic, name, text)).join('') +
     `<div class="row">${button('close', 'Back to the village')}</div>`

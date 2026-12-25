@@ -17,6 +17,9 @@ export const RECIPES: Record<Building['kind'], Recipe> = {
   kitchen: { takes: [], makes: [] },
   lodge: { takes: [], makes: [] },
   tower: { takes: [], makes: [] },
+  hive: { takes: [], makes: [] },
+  catapult: { takes: [], makes: [] },
+  beacon: { takes: [], makes: [] },
   guild: { takes: [], makes: [] },
   burrow: { takes: [], makes: [] },
   stable: { takes: [], makes: [] },
@@ -54,7 +57,7 @@ export function connections(state: BaseState, building: Building): { in: Door[];
   const result: { in: Door[]; out: Door[] } = { in: [], out: [] }
   for (const door of doors(building)) {
     const canal = state.canals[tileIndex(door.tile)]
-    if (canal?.dir === opposite(door.dir)) result.in.push(door)
+    if (canal?.dir === opposite(door.dir) || canal?.fork?.dir === opposite(door.dir)) result.in.push(door)
     if (canal?.inlets.includes(opposite(door.dir))) result.out.push(door)
   }
   return result

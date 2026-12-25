@@ -15,11 +15,13 @@ export interface Shared {
   charms: { id: CharmId; left: number | null }[]
   /** Cards to choose from after a chief was beaten. */
   offer: CharmId[] | null
+  /** Floors of the colony lighthouse, which help every member. */
+  colony: number
 }
 export type Trade = Exclude<Job, 'helper'>
 export const TRADES = JOBS.filter((j): j is Trade => j !== 'helper')
 
-export const newShared = (): Shared => ({ turn: 0, guilds: Object.fromEntries(TRADES.map((t) => [t, 0])) as Shared['guilds'], charms: [], offer: null })
+export const newShared = (): Shared => ({ turn: 0, guilds: Object.fromEntries(TRADES.map((t) => [t, 0])) as Shared['guilds'], charms: [], offer: null, colony: 0 })
 
 /** What each kind of animal is naturally good at. */
 export const TALENTS: Record<Species, Partial<Record<Trade, number>>> = {
@@ -43,7 +45,7 @@ export const heartPower = ({ hearts }: Pick<BaseState, 'hearts'>, friend: Friend
 /** How fast or strong an animal is in a trade, all things together. */
 export function workSpeed(state: BaseState, beaver: Beaver, trade: Trade): number {
   const tier = 1 + BALANCE.speedPerTier * (beaver.tier - 1)
-  const village = 1 + BALANCE.villageSpeedPerHeart * heartPower(state, 'village') + bonus(state, 'work')
+  const village = 1 + BALANCE.villageSpeedPerHeart * heartPower(state, 'village') + bonus(state, 'work') + BALANCE.colony.perStage * state.shared.colony
   const own = (beaver.job === trade ? BALANCE.tradeBonus : 1) * (TALENTS[beaver.species][trade] ?? 1)
   return energy(beaver) * tier * village * own * (1 + rankBoost(rankOf(beaver.practice[trade] ?? 0)) + state.shared.guilds[trade] * BALANCE.guild.perLevel)
 }

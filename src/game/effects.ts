@@ -3,6 +3,7 @@ import type { BaseState } from '../sim/base'
 import { BUILDINGS } from '../sim/catalog'
 import { GOODS } from '../sim/goods'
 import { DAM_LEFT, DAM_RIGHT, DAM_ROW } from '../sim/map'
+import { seasonOf } from '../sim/season'
 import { all, type Realm } from '../sim/realm'
 import type { Labels } from '../ui/Labels'
 import { GOOD_NAMES } from '../ui/words'
@@ -18,6 +19,8 @@ export function react(before: BaseState, now: BaseState, world: World, labels: L
     if (!barn || more <= 0) continue
     labels.float(good, more, { x: barn.x + 0.5 + Math.random(), y: 2, z: barn.y + 1 })
   }
+  if (now.market.orders.length > before.market.orders.length) sfx.splash()
+  if (seasonOf(now) !== seasonOf(before)) sfx.good()
   if (now.raid?.day && !before.raid) sfx.howl()
   if (before.raid?.day && !now.raid) sfx.good()
   if (now.leaks.length > before.leaks.length) sfx.splash()

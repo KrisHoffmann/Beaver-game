@@ -129,9 +129,10 @@ export class Raiders {
       mesh.visible = Boolean(tower && fox)
       if (!shot || !tower || !fox) return
       const t = Math.min(1, shot.flown)
-      const [x, y, z] = [tower.x + 0.5, TOWER_TOP[tower.level - 1]!, tower.y + 0.5]
+      const [x, y, z] = [tower.x + 0.5, tower.kind === 'catapult' ? 1.6 : TOWER_TOP[tower.level - 1]!, tower.y + 0.5]
       const to = fox.group.position
-      mesh.position.set(x + (to.x - x) * t, y + (0.4 - y) * t + Math.sin(t * Math.PI) * 0.6, z + (to.z - z) * t)
+      mesh.position.set(x + (to.x - x) * t, y + (0.4 - y) * t + Math.sin(t * Math.PI) * (shot.splash ? 2.6 : 0.6), z + (to.z - z) * t)
+      mesh.scale.setScalar(shot.splash ? 2.4 : 1)
       mesh.rotation.set(t * 9, t * 7, 0)
     })
   }

@@ -24,8 +24,11 @@ export function saveGame(state: Realm): void {
 const INTRO = 'beaver-game-intro'
 const NEWS_SEEN = 'beaver-game-news'
 /** Raise this with every update that players should hear about, and rewrite src/ui/news.ts. */
-const NEWS = 1
+const NEWS = 2
 let met = false
+let read = NEWS - 1
+/** The last update this player had read about when the game started. */
+export const readUpTo = (): number => read
 
 /** What to open first: the introduction for a new village, the news for one that existed before an update. Once per device. */
 export function greeting({ places: { valley } }: Realm): 'intro:0' | 'news:0' | null {
@@ -36,6 +39,7 @@ export function greeting({ places: { valley } }: Realm): 'intro:0' | 'news:0' | 
     const seen = Number(localStorage.getItem(NEWS_SEEN) ?? 0)
     const known = localStorage.getItem(INTRO) !== null
     localStorage.setItem(NEWS_SEEN, String(NEWS))
+    if (!fresh && seen < NEWS) read = seen
     if (!fresh) return seen < NEWS ? 'news:0' : null
     localStorage.setItem(INTRO, '1')
     return known ? null : 'intro:0'

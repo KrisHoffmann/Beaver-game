@@ -19,7 +19,7 @@ try {
   await refused('no saving without a name', ann.rpc('save_village', { p_save: '{}', p_revision: 0, p_dam: 1, p_animals: 1, p_nights: 0, p_alarm: null }), 'no_player')
   await refused('names cannot hold code', ann.rpc('set_name', { p_name: '<img src=x>' }))
   await Promise.all(people.map((p, i) => p.rpc('set_name', { p_name: ['Test Ann', 'Test Bob', 'Test Eve'][i] })))
-  await Promise.all([...['players', 'villages', 'colonies', 'members', 'parcels'].flatMap((t) => [
+  await Promise.all([...['players', 'villages', 'colonies', 'members', 'parcels', 'projects', 'gifts', 'raids'].flatMap((t) => [
     refused(`table ${t} cannot be read`, eve.from(t).select('*')), refused(`table ${t} is closed to visitors`, stranger.from(t).select('*'))]),
     refused('villages cannot be written directly', eve.from('villages').insert({ save: '{}' })),
     refused('helper functions are hidden', eve.schema('private').rpc('new_code'))])
@@ -57,6 +57,44 @@ try {
   check('nobody else can take them', (await bob.rpc('overview')).data.parcels.length === 7)
   await bob.rpc('took_parcels', { p_ids: parcels.map((p) => p.id) })
   check('taken once', (await bob.rpc('overview')).data.parcels.length === 0)
+
+  // The lighthouse
+  const give = (p, good, amount) => p.rpc('give_project', { p_good: good, p_amount: amount })
+  await refused('outsiders cannot build along', give(eve, 'log', 5), 'not_in_colony')
+  const [none, less] = await Promise.all([give(ann, 'cheese', 5), give(ann, 'log', -5)])
+  check('only goods that are needed count', none.data === 0 && less.data === 0, [none, less])
+  const gave = await Promise.all([give(ann, 'log', 300), give(bob, 'log', 300)])
+  check('two gifts at once never count for more than is needed', gave[0].data + gave[1].data === 400, gave.map((r) => r.data ?? r.error))
+  await Promise.all([give(ann, 'plank', 300), give(bob, 'stone', 9999), give(bob, 'fish', 200)])
+  const more = (await bob.rpc('colony_more')).data
+  check('a full floor is finished', more.project.stage === 1 && Object.keys(more.project.given).length === 0 && more.project.gifts.length === 2, more.project)
+
+  // Raids between friends
+  const raid = (from, to) => from.rpc('start_raid', { p_to: to })
+  const finish = (p, id, stars, loot) => p.rpc('finish_raid', { p_raid: id, p_stars: stars, p_loot: loot })
+  await refused('nobody is raided who did not ask for it', raid(bob, annId), 'raids_closed')
+  await bob.rpc('open_raids', { p_open: true })
+  await refused('both must want it', raid(bob, annId), 'raids_closed')
+  await ann.rpc('open_raids', { p_open: true })
+  await Promise.all([refused('outsiders cannot raid', raid(eve, annId), 'not_in_colony'), refused('not yourself', raid(ann, annId), 'not_in_colony')])
+  const tries = await Promise.all([raid(bob, annId), raid(bob, annId), raid(bob, annId)])
+  const started = tries.filter((r) => !r.error)
+  check('one raid at a time, also when started at once', started.length === 1 && started[0].data.save === '{"a":2}', tries.map((r) => r.error?.message))
+  const { id: raidId } = started[0].data
+  await Promise.all([refused('not too much of one thing', finish(bob, raidId, 3, { log: 31 }), 'bad_raid'), refused('not too much together', finish(bob, raidId, 3, { log: 30, plank: 30, stone: 30, herb: 30 }), 'bad_raid'),
+    refused('nothing below zero', finish(bob, raidId, 3, { log: -5 }), 'bad_raid'), refused('no unknown loot', finish(bob, raidId, 3, { cheese: 1 }), 'bad_raid'), refused('no hidden text', finish(bob, raidId, 3, { log: '5' }), 'bad_raid'),
+    refused('nobody else can finish it', finish(ann, raidId, 0, {}), 'bad_raid')])
+  check('the friend hears nothing before it is over', (await ann.rpc('colony_more')).data.raids.length === 0)
+  check('finishing works', !(await finish(bob, raidId, 9, { log: 20 })).error)
+  await refused('only once', finish(bob, raidId, 3, { log: 20 }), 'bad_raid')
+  const told = (await ann.rpc('colony_more')).data
+  check('the friend is told', told.raids.length === 1 && told.raids[0].stars === 3 && told.raids[0].loot.log === 20 && told.raids[0].from === 'Test Bob', told.raids)
+  await bob.rpc('saw_raids', { p_ids: [raidId] })
+  check('only the friend can put it away', (await ann.rpc('colony_more')).data.raids.length === 1)
+  await ann.rpc('saw_raids', { p_ids: [raidId] })
+  const after = (await ann.rpc('colony_more')).data
+  check('told once, and stars are kept', after.raids.length === 0 && after.members.find((m) => m.id === bobId)?.stars === 3, after)
+  await refused('no second raid right away', raid(bob, annId), 'raided_enough')
 
   await bob.rpc('leave_colony')
   await refused('no visits after leaving', bob.rpc('visit', { p_player: annId }), 'not_in_colony')

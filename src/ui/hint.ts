@@ -1,13 +1,14 @@
 import { BALANCE } from '../sim/balance'
 import { canPay, canRaiseDam, damCost, otterHere, storageCap, type BaseState } from '../sim/base'
-import { broken, countOf, limitOf, upgradeCost } from '../sim/build'
-import { BUILDINGS, type BuildingKind } from '../sim/catalog'
+import { broken, countOf, limitOf, placeCost, upgradeCost } from '../sim/build'
+import type { BuildingKind } from '../sim/catalog'
 import { isHungry } from '../sim/hunger'
 import { hasKitchen, heartCost } from '../sim/kitchen'
 import { LANDS } from '../sim/lands'
 import { COLS, DIRS, neighbour, sameTile, tileAt, tileIndex } from '../sim/map'
 import { foxesKnow } from '../sim/raid'
 import { FINDS, all, foundCost, here, type Outpost, type Realm } from '../sim/realm'
+import { hasSeasons, seasonOf, secondsLeft } from '../sim/season'
 import { lastStand } from '../sim/refuge'
 import { RECIPES, missing } from '../sim/status'
 import type { Mode } from '../game/mode'
@@ -15,6 +16,7 @@ import { esc } from './bits'
 import { byTouch } from './guide'
 import type { Social } from './colony'
 import { dugOut, hasWalls } from './lessons'
+import { SEASON_WORDS } from './trade'
 import { BUILDING_WORDS, DECOR_WORDS, GOOD_NAMES, PLACE_WORDS } from './words'
 
 export interface Hint {
@@ -35,6 +37,7 @@ export function hintFor(realm: Realm, mode: Mode, { visiting, online }: Social):
   const state = here(realm)
   const beaver = (text: string): Hint => ({ who: 'beaver-helper-1-1', text })
   const otter = (text: string): Hint => ({ who: 'otter', text })
+  if (visiting?.raid) return beaver('Go, go, go! Your guards are on their way to the barn. The village defends itself.')
   if (visiting) return beaver(`Welcome to ${esc(visiting.name)}’s ${PLACE_WORDS[state.place].name.toLowerCase()}! Have a look around.`)
   switch (mode.kind) {
     case 'dig': return digging(state) ?? beaver(`Drag from one building to the next. ${byTouch() ? 'Use two fingers to look around.' : 'Use the arrow keys or the right mouse button to look around.'}`)
@@ -57,12 +60,13 @@ export function hintFor(realm: Realm, mode: Mode, { visiting, online }: Social):
   const last = all(realm).find(lastStand)
   if (last) return beaver(`The ${PLACE_WORDS[last.place].name.toLowerCase()} is about to fall! Tap World and choose who we save.`)
   if (online.parcels.length) return beaver('A parcel from a friend! Tap Colony to open it.')
-  if (state.shared.offer) return beaver('We beat a chief! Tap Charm and choose a card.')
+  if (online.raids.length) return beaver('Friends came to raid while we were away! Tap Raided! to see how it went.')
+  if (state.shared.offer) return beaver('We earned a charm! Tap Charm and choose a card.')
   // One leak is everyday work. Do not let it hide better advice.
   if (state.leaks.length > 1) return beaver('The dam leaks in more than one place! Helpers and builders fix it.')
   const has = (kind: BuildingKind) => countOf(state, kind) > 0
   const lacks = (kind: BuildingKind, side: 'in' | 'out') => state.buildings.some((b) => b.kind === kind && missing(state, b) === side)
-  const affordable = (kind: BuildingKind) => canPay(state, BUILDINGS[kind].costs[0]!)
+  const affordable = (kind: BuildingKind) => canPay(state, placeCost(state, kind))
   const later = (kind: BuildingKind, ready: string, wait: string) => beaver(affordable(kind) ? ready : wait)
 
   const wreck = broken(state)[0]
@@ -93,6 +97,14 @@ export function hintFor(realm: Realm, mode: Mode, { visiting, online }: Social):
   if (cost && canPay(state, cost)) return { ...beaver('We have enough for the dam, but first we must survive another night. Tap Night when you are ready.'), press: ['open:night'] }
   if (state.damLevel === 1) return first(9, beaver('Save planks and stone for the dam. A miner cuts stone faster: tap Village.'))
 
+  const deal = state.market.orders.find((o) => canPay(state, o.wants))
+  if (deal) return { ...beaver('The traders ask for goods that we have! Tap Trade.'), press: ['open:market', `order:${deal.id}`] }
+  if (hasSeasons(state)) {
+    const now = seasonOf(state)
+    const left = secondsLeft(state)
+    if (now === 'autumn' && left < 300) return beaver(`Winter comes in ${Math.ceil(left / 60)} min. Fill the barn with food and logs!`)
+    if (BALANCE.season.seconds - left < 45) return beaver(`${SEASON_WORDS[now].name} is here! ${SEASON_WORDS[now].about}`)
+  }
   const full = fullBarn(state)
   if (full) return full
   const { kitchen, stock, hearts } = state

@@ -80,20 +80,24 @@ function chapters(state: BaseState, cave: boolean): { level: number; name: strin
       more('berries1', 'Plant a berry garden', 'Berries are for jam and pie, and later your animals eat them too. Dig a canal to the barn.', count('berries') > 0),
       more('kitchen1', 'Build a kitchen', 'It cooks fish pie for Olive and jam for the village. “Keep cooking this” goes on by itself.', count('kitchen') > 0),
       more('pie', 'Share a dish', `Tap Olive or Village to share. Every heart helps, and every next heart asks for more dishes: ${BALANCE.heartCosts.join(', ')}. Five make a feast, until you beat a chief.`, state.hearts.otter + state.hearts.village > 0 || state.nights >= BALANCE.raid.chiefEvery, 'open:village', 'Village'),
+      more('boat', 'Trade with the boat', 'Traders ask for goods and pay with ore. Press Trade to see what they want.', state.market.done > 0, 'open:market', 'Trade'),
       more('guild1', 'Build a guild hall', 'Teach whole groups of animals to work or fight better, in every place.', count('guild') > 0),
       more('portal-tunnel', 'Settle in the cave', 'The next dam needs iron, and that is only found in the cave.', cave, 'open:world', 'World'),
     ] },
     { level: 3, name: 'A village that must eat', lessons: [
       more('berry', 'Keep everybody fed', 'Animals now eat fish, berries and clams from the barn. Hungry animals work slower. “All goods” at the top shows whether enough comes in.', state.stock.berry + state.stock.fish + state.stock.clam >= 40 && !state.beavers.some(isHungry)),
-      more('tower2', 'Watch every side', 'Raiders come from several sides, and boars and badgers go for farms and towers. Three watchtowers of level 2 make a good start.', count('tower', 2) >= 3),
+      more('tower2', 'Watch every side', 'Raiders come from several sides, and boars and badgers go for farms and towers. Tap a tower to see how far it throws. Three watchtowers of level 2 make a good start.', count('tower', 2) >= 3),
+      more('hive1', 'Set the bees on them', 'A beehive slows raiders that come near. Put it where your watchtowers reach: the circles show how far.', count('hive') > 0),
       more('ironwall', 'Make a wall stronger', 'Tap a wall to upgrade it, one piece or the whole line. Rams knock down weak walls.', decor('ironwall', 'crystalwall', 'irongate'), 'close', 'Show me'),
     ] },
     { level: 4, name: 'The first production line', lessons: [
       more('workshop1', 'Make crates', 'A workshop turns three planks into a crate. Bring planks with a canal, and dig another one to the barn.', made('workshop')),
+      more('splitter', 'Split a canal', 'Dig a new canal out of a running one. Goods then take turns, or tap the splitter and send one kind to the side.', state.canals.some((c) => c?.fork), 'mode:dig', 'Dig'),
       more('dock1', 'Ship with a loading dock', 'It takes goods out of the barn and sets them afloat. Tap it and choose what it ships.', ships),
     ] },
     { level: 5, name: 'Two goods at once', lessons: [
       more('smithy1', 'Forge tools', 'The smithy needs iron and logs together. Use two docks, on two canals or mixed on one.', made('smithy')),
+      more('catapult1', 'Build a catapult', 'It reaches much further than a watchtower and hits a whole group at once.', count('catapult') > 0),
       more('beaver-guard-1-1', 'Keep watch by day', 'Thieves now come by daylight too, without warning. Keep at least two guards on the job, also while the others work.', guards >= 2, 'open:village', 'Village'),
     ] },
     { level: 6, name: 'The long line', lessons: [

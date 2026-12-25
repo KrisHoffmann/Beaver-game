@@ -40,3 +40,16 @@ kbd { display: none; }
   .tiles { grid-template-columns: repeat(4, minmax(0, 1fr)); } .tiles.two { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .sheet.hello { inset: auto 10px 10px auto; }
 }
+
+/* Trade, seasons and playing together */
+.night.trade { background: #2f6f7a; box-shadow: inset 0 2px 0 #63a3ab, 0 3px 0 rgb(20 14 8 / .45); } .night.trade.news { background: var(--gold); color: var(--ink); } .night.trade.news .sign { color: var(--ink); }
+.night.season { min-height: 36px; } .night.spring { background: #56792f; } .night.summer { background: #8a7a22; } .night.autumn { background: #9a4f1f; } .night.winter { background: #5b7f98; }
+.night.season .sign { color: #fff6dc; }
+.card.season { grid-template-columns: auto 1fr; } .card.season .sign { width: 30px; height: 30px; color: var(--soft); } .card.season.now { border-color: var(--go-dark); background: #fffaf0; } .card.season.now .sign { color: var(--go-dark); }
+.card.order { grid-template-columns: 1fr 1fr; align-items: start; } .card .three { grid-template-columns: 1fr 1fr 1fr; }
+.tile.still { cursor: default; } .tile.fresh { border-color: var(--gold); background: #fff3cf; }
+.stars { display: inline-flex; gap: 4px; margin: 5px 0; } .stars i { color: #cbb88f; } .stars i.on { color: #c78a16; } .stars .sign { width: 24px; height: 24px; display: block; }
+.won { display: flex; align-items: center; gap: 5px; } .won .sign { width: 14px; height: 14px; color: #c78a16; }
+.gifts, .builders { list-style: none; padding: 0; margin: 6px 0; } .gifts li { display: grid; grid-template-columns: 44px 1fr auto; align-items: center; gap: 9px; padding: 6px 0; border-bottom: 1px solid #cbb88f; } .gifts img { width: 44px; height: 44px; }
+.gifts u { display: block; height: 7px; margin: 3px 0; background: #cbb88f; text-decoration: none; } .gifts s { display: block; height: 100%; background: var(--go); } .gifts small { color: var(--soft); font-size: 14px; }
+.builders li { display: flex; justify-content: space-between; padding: 3px 0; }

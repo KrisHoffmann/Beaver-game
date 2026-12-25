@@ -6,7 +6,7 @@ import { CELLS, DEPTH, MARGIN, ROCK_HEIGHT, WIDTH, landHeight, hills } from './l
 import type { Ore } from '../sim/goods'
 import { veinAt } from '../sim/lands'
 import { LOOKS, type Look } from './looks'
-import { FLOOR_Y, WATER_Y, linear } from './view'
+import { FLOOR_Y, WATER_Y, linear, weathered } from './view'
 import { waterMaterial } from './water'
 
 const CHUNK = 8
@@ -34,7 +34,7 @@ export class Ground {
   constructor(state: BaseState) {
     this.style = LOOKS[state.place]
     for (let z = 0; z < DEPTH; z++) for (let x = 0; x < WIDTH; x++) this.heights[z * WIDTH + x] = landHeight((x + 0.5) / CELLS - MARGIN, (z + 0.5) / CELLS - MARGIN, state.place)
-    const landMaterial = new MeshLambertMaterial({ vertexColors: true })
+    const landMaterial = weathered(new MeshLambertMaterial({ vertexColors: true }), 0.26)
     const waterLook = waterMaterial(true)
     for (let i = 0; i < ACROSS * DOWN; i++) {
       this.land.push(new Mesh(new BufferGeometry(), landMaterial))
@@ -190,12 +190,12 @@ export function openSides(state: BaseState, tile: Tile): Dir[] {
   const canal = state.canals[tileIndex(tile)]
   if (!canal) return []
   return DIRS.filter((d) => {
-    if (d === canal.dir) {
+    if (d === canal.dir || d === canal.fork?.dir) {
       const next = neighbour(tile, d)
       return Boolean(state.canals[tileIndex(next)] ?? machineOn(state, next))
     }
     const from = neighbour(tile, d)
-    return canal.inlets.includes(d) ? machineOn(state, from) !== null : state.canals[tileIndex(from)]?.dir === opposite(d)
+    return canal.inlets.includes(d) ? machineOn(state, from) !== null : state.canals[tileIndex(from)]?.dir === opposite(d) || state.canals[tileIndex(from)]?.fork?.dir === opposite(d)
   })
 }
 

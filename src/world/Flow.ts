@@ -1,6 +1,7 @@
 import { DynamicDrawUsage, Group, InstancedMesh, Object3D } from 'three'
 import { goodModel } from '../models/nature'
 import type { BaseState } from '../sim/base'
+import { waysOut } from '../sim/forks'
 import { RAW_GOODS, type RawGood } from '../sim/goods'
 import { tileAt, type Dir } from '../sim/map'
 import { WATER_Y, blocks } from './view'
@@ -35,10 +36,11 @@ export class Flow {
       const { kind, progress, from } = canal.item
       const tile = tileAt(i)
       // From the side it came in, over the middle, to the side where it leaves
-      const [side, part] = progress < 0.5 ? [from, 0.5 - progress] : [canal.dir, progress - 0.5]
+      const out = waysOut(canal, kind)[0]!
+      const [side, part] = progress < 0.5 ? [from, 0.5 - progress] : [out, progress - 0.5]
       this.dummy.position.set(tile.x + 0.5 + DX[side]! * part, WATER_Y - 0.05 + Math.sin(time * 3 + i) * 0.012, tile.y + 0.5 + DZ[side]! * part)
       const heading = (dir: Dir) => -Math.atan2(DZ[dir]!, DX[dir]!)
-      const [enter, leave] = [heading(((from + 2) % 4) as Dir), heading(canal.dir)]
+      const [enter, leave] = [heading(((from + 2) % 4) as Dir), heading(out)]
       let turn = leave - enter
       if (turn > Math.PI) turn -= Math.PI * 2
       if (turn < -Math.PI) turn += Math.PI * 2

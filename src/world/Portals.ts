@@ -4,7 +4,7 @@ import { portalModel } from '../models/portal'
 import type { Good } from '../sim/goods'
 import { DAM_ROW } from '../sim/map'
 import type { Connection } from '../sim/realm'
-import { blocks, calm } from './view'
+import { outdoors, calm } from './view'
 
 /** Left corner of each mouth: the cave is left of the dam, the snow right of it. */
 const SPOT = { cave: 5.4, snow: 32.4 }
@@ -46,7 +46,7 @@ export class Portals {
     for (const { outpost, link, flow } of links) {
       const left = SPOT[outpost]
       this.spots.push({ to: outpost, x: left })
-      const mouth = new Mesh(portalModel(link.kind, link.level).mesh(0.1), blocks)
+      const mouth = new Mesh(portalModel(link.kind, link.level).mesh(0.1), outdoors)
       mouth.position.set(left, 0, DEPTH - 0.4)
       mouth.castShadow = mouth.receiveShadow = true
       const bed = new Mesh(new BoxGeometry(1.05, 0.08, LENGTH), link.kind === 'road' ? new MeshStandardMaterial({ color: 0xa79f8f }) : new MeshBasicMaterial({ color: 0x4f9fb4 }))
@@ -54,7 +54,7 @@ export class Portals {
       this.group.add(mouth, bed)
       const goods = Object.entries(flow) as [Good, 'home' | 'out'][]
       goods.slice(0, PIECES).forEach(([good, way], i) => {
-        const mesh = new Mesh(goodModel(good).mesh(0.05), blocks)
+        const mesh = new Mesh(goodModel(good).mesh(0.05), outdoors)
         this.group.add(mesh)
         // Seen from the valley, goods for home come out of the mouth. At an outpost they go in.
         this.pieces.push({ mesh, x: left + 1.1, out: (way === 'out') === (here === 'valley'), shift: i / Math.min(PIECES, goods.length) })

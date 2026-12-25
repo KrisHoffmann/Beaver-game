@@ -9,7 +9,7 @@ import { lacking } from '../sim/factory'
 import { BARRIERS, BUILDINGS, type BuildingKind, type DecorKind } from '../sim/catalog'
 import { COLS, DIRS, neighbour, tileAt, tileIndex } from '../sim/map'
 import type { Particles } from './Particles'
-import { BLOCK, blocks, calm } from './view'
+import { BLOCK, outdoors, calm } from './view'
 
 const shapes = new Map<string, BufferGeometry>()
 export function buildingShape(kind: BuildingKind, level: number): BufferGeometry {
@@ -31,7 +31,7 @@ function linksOf(state: BaseState, index: number): number {
   }, 0)
 }
 
-/** Where smoke leaves the chimney, in blocks, per building and level. */
+/** Where smoke leaves the chimney, in outdoors, per building and level. */
 const CHIMNEYS: Partial<Record<BuildingKind, ([number, number, number] | null)[]>> = {
   lodge: [null, null, [5.5, 19, 6.5], [4.5, 24, 5.5], [4.5, 24, 5.5], [4.5, 24, 5.5]],
   guild: [[16.5, 19, 4.5], [16.5, 20, 4.5], [16.5, 21, 4.5]],
@@ -63,7 +63,7 @@ export class Village {
   private readonly shown = new Map<number, Shown>()
   private readonly decor = new Map<number, { kind: DecorKind; links: number; mesh: Mesh }>()
   private readonly bladeShape = sawBlade().mesh(BLOCK, true)
-  private readonly dish = new Mesh(new BufferGeometry(), blocks)
+  private readonly dish = new Mesh(new BufferGeometry(), outdoors)
   /** Building that is being moved, and therefore shown as a ghost instead. */
   hidden: number | null = null
 
@@ -142,17 +142,17 @@ export class Village {
       shape.boundingSphere = complete.boundingSphere
       shape.setDrawRange(0, Math.floor((complete.getIndex()!.count * (0.08 + (b.site.done / b.site.trips) * 0.85)) / 6) * 6)
     }
-    const body = new Mesh(shape, blocks)
+    const body = new Mesh(shape, outdoors)
     body.castShadow = body.receiveShadow = true
     group.add(body)
     if (b.site) {
-      const frame = new Mesh(scaffold(BUILDINGS[b.kind].size), blocks)
+      const frame = new Mesh(scaffold(BUILDINGS[b.kind].size), outdoors)
       frame.castShadow = true
       group.add(frame)
     }
     let blade: Mesh | null = null
     if (b.kind === 'sawmill') {
-      blade = new Mesh(this.bladeShape, blocks)
+      blade = new Mesh(this.bladeShape, outdoors)
       blade.position.set(0.95, 0.5, 1.25)
       group.add(blade)
     }
@@ -173,7 +173,7 @@ export class Village {
         if (state.raid) this.particles.burst(x + 0.5, 0.5, y + 0.5, [C.stone, C.wood, C.plank], 18, 2.4)
         return
       }
-      const mesh = new Mesh(decorShape(kind, links), blocks)
+      const mesh = new Mesh(decorShape(kind, links), outdoors)
       mesh.position.set(x, kind === 'path' ? -0.055 : 0, y)
       mesh.castShadow = kind !== 'path'
       mesh.receiveShadow = true

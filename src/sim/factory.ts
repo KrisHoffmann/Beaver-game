@@ -3,6 +3,7 @@ import { canDig, storageCap, type BaseState, type Building } from './base'
 import type { BuildingKind } from './catalog'
 import type { RawGood } from './goods'
 import { opposite, tileIndex, type Dir, type Tile } from './map'
+import { farmPace } from './season'
 import { RECIPES, doors } from './status'
 
 type Needs = Partial<Record<RawGood, number>>
@@ -52,12 +53,17 @@ export function work(draft: BaseState, building: Building, seconds: number): voi
   const product = productOf(building)
   if (!product || building.output >= BALANCE.outputBuffer || lacking(building).length) return
   if (kind === 'dock' && draft.stock[product] < 1) return
-  building.work += seconds * (1 + BALANCE.machineSpeedPerLevel * (building.level - 1))
+  const grows = kind === 'nursery' || kind === 'berries' ? farmPace(draft) : 1
+  building.work += grows * seconds * (1 + BALANCE.machineSpeedPerLevel * (building.level - 1))
   if (building.work < (BALANCE.workSeconds[kind] ?? Infinity)) return
   building.work = 0
   building.output++
   if (kind === 'dock') draft.stock[product]--
-  for (const [good, n] of Object.entries(needsOf(kind)) as [RawGood, number][]) building.holds[good]! -= n
+  for (const [good, n] of Object.entries(needsOf(kind)) as [RawGood, number][]) {
+    const left = (building.holds[good] ?? 0) - n
+    if (left > 0) building.holds[good] = left
+    else delete building.holds[good]
+  }
 }
 
 type Deliver = (draft: BaseState, to: Tile, kind: RawGood, from: Dir) => boolean

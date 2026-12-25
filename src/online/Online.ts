@@ -1,6 +1,8 @@
 import { all, type Realm } from '../sim/realm'
 import { inDanger, readParcels, type Parcel } from '../sim/parcels'
 import { decodeSave, encodeSave } from '../sim/save'
+import type { Visitors } from '../sim/friendly'
+import { readMore, type More } from './more'
 import { api, reason, type Card, type Overview, type Who } from './api'
 
 const KEY = 'beaver-game-online'
@@ -12,6 +14,10 @@ export interface OnlineState {
   email: string | null
   colony: Overview['colony']
   parcels: Parcel[]
+  /** The lighthouse and raids. Null as long as it is not known. */
+  more: More | null
+  /** Raids by friends that the player has not read about. */
+  raids: Visitors[]
   /** Colony code from an invitation link. */
   invite: string
   busy: boolean
@@ -28,6 +34,8 @@ interface Village {
   get: () => Realm
   /** A newer village came in from another device. */
   replace: (realm: Realm) => void
+  /** The colony lighthouse has this many floors. */
+  lighthouse: (stage: number) => void
 }
 
 const card = (realm: Realm): Card => ({
@@ -39,7 +47,7 @@ const card = (realm: Realm): Card => ({
 
 /** Keeps the village saved online and knows the colony. The game itself never waits for it. */
 export class Online {
-  state: OnlineState = { name: null, email: null, colony: null, parcels: [], invite: '', busy: false, error: '' }
+  state: OnlineState = { name: null, email: null, colony: null, parcels: [], more: null, raids: [], invite: '', busy: false, error: '' }
   private who: Who | null = null
   private syncing: Promise<void> | null = null
 
@@ -112,16 +120,20 @@ export class Online {
   /** Read the colony, and take over a newer village from another device. */
   async refresh(): Promise<void> {
     this.who = await api.who()
-    if (!this.who) return this.set({ name: null, email: null, colony: null, parcels: [] })
+    if (!this.who) return this.set({ name: null, email: null, colony: null, parcels: [], more: null, raids: [] })
     const seen = await api.overview()
+    const more = seen.name ? readMore(await api.more()) : null
     if (seen.revision > 0 && seen.revision !== this.revision && !all(this.village.get()).some((p) => p.raid)) await this.pull()
+    if (more) this.village.lighthouse(more.project?.stage ?? 0)
     const { received } = this.village.get()
+    const known = more?.raids.filter((r) => received.includes(-r.id)).map((r) => r.id) ?? []
     const parcels = readParcels(seen.parcels)
     const done = parcels.filter((p) => received.includes(p.id)).map((p) => p.id)
     // An invitation is used up once we are in.
     const invite = seen.colony?.code === this.state.invite ? '' : this.state.invite
-    this.set({ name: seen.name, email: this.who.email, colony: seen.colony, invite, parcels: parcels.filter((p) => !received.includes(p.id)) })
+    this.set({ name: seen.name, email: this.who.email, colony: seen.colony, invite, more, raids: more?.raids.filter((r) => !received.includes(-r.id)) ?? [], parcels: parcels.filter((p) => !received.includes(p.id)) })
     if (done.length) await this.confirm(done)
+    if (known.length) await this.sawRaids(known)
   }
 
   private async pull(): Promise<void> {
@@ -151,6 +163,10 @@ export class Online {
     if (await this.push()) await api.took(ids)
   }
 
+  async sawRaids(ids: number[]): Promise<void> {
+    if (await this.push()) await api.sawRaids(ids)
+  }
+
   /** Join in with a name. Nobody needs an email for that. */
   async enter(name: string): Promise<void> {
     if (!(await api.who())) await api.startAsGuest()
@@ -168,6 +184,6 @@ export class Online {
     await api.forget()
     this.bookmark = null
     this.who = null
-    this.set({ name: null, email: null, colony: null, parcels: [] })
+    this.set({ name: null, email: null, colony: null, parcels: [], more: null, raids: [] })
   }
 }

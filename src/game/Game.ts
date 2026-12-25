@@ -5,7 +5,6 @@ import { upgradeBuilding } from '../sim/build'
 import type { BuildingKind, DecorKind } from '../sim/catalog'
 import type { Friend, Good } from '../sim/goods'
 import { collectDish, feed } from '../sim/kitchen'
-import { DAM_LEFT, DAM_RIGHT, DAM_ROW } from '../sim/map'
 import { startRaid } from '../sim/raid'
 import { advanceRealm, all, buildRoad, connections, digTunnel, found, goTo, here, newRealm, put, setFlow, type Outpost, type Realm } from '../sim/realm'
 import { BALANCE } from '../sim/balance'
@@ -22,6 +21,8 @@ import { simpleAct } from './acts'
 import { Controls, type Click, type Screen } from './Controls'
 import { Colony } from './Colony'
 import { Tools } from './Tools'
+import { besideSheet, sheetAt } from './places'
+import { reachOf } from '../sim/watch'
 import { live } from './life'
 import { damParty, harvest, react, smallParty } from './effects'
 import type { Mode } from './mode'
@@ -85,15 +86,17 @@ export class Game {
     this.time += seconds
     const { visit } = this.colony
     // Our own village catches up when we are home again.
-    if (visit) visit.realm = advanceRealm(visit.realm, Date.now())
-    else {
+    if (visit) {
+      visit.realm = advanceRealm(visit.realm, Date.now())
+      this.colony.watch()
+    } else {
       const before = this.realm
       this.realm = advanceRealm(before, Date.now())
       if (before.at === this.realm.at) this.react(here(before))
       this.watchOthers(before)
     }
     this.controls.update(seconds)
-    this.world.update(this.base, seconds, this.time, this.tools.path, this.tools.ghost(), connections(this.shown))
+    this.world.update(this.base, seconds, this.time, this.tools.path, this.tools.ghost(), connections(this.shown), this.tools.circles(this.ui.showing))
     const hint = hintFor(this.shown, this.tools.mode, this.colony.social)
     this.labels.update(this.base, (spot) => this.world.rig.screen(spot), hint.marks)
     this.map.update(this.base, this.world.rig.corners(), this.time)
@@ -278,22 +281,12 @@ export class Game {
       this.world.village.nudge(building.id)
       if (building.kind === 'kitchen' && this.base.kitchen.ready) this.collect()
       else this.ui.open(`building:${building.id}`)
+      if (reachOf(building.kind, 1)) this.world.rig.goTo(...besideSheet(building))
       return
     }
-    const wall = this.tools.barrierAt(at)
-    if (wall !== null) {
-      sfx.tap()
-      return this.ui.open(`wall:${wall}`)
-    }
-    const p = this.world.rig.ground(at.x, at.y)
-    const mouth = p && this.world.portals.at(p.x, p.z)
-    if (mouth) {
-      sfx.tap()
-      return this.ui.open(`link:${mouth}`)
-    }
-    if (p && p.x > DAM_LEFT && p.x < DAM_RIGHT + 1 && p.z > DAM_ROW - 2 && p.z < DAM_ROW + 1) {
-      sfx.tap()
-      this.ui.open('dam')
-    }
+    const sheet = sheetAt(this.world, this.tools, this.base, at)
+    if (!sheet) return
+    sfx.tap()
+    this.ui.open(sheet)
   }
 }

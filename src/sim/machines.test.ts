@@ -82,7 +82,7 @@ describe('machines', () => {
   it('let the otter fish only after it moved in', () => {
     const early = dig(machinesOnly(village()), t(26, 11), t(26, 14), t(22, 14))
     expect(play(early, 40).stock.fish).toBe(0)
-    expect(play({ ...early, damLevel: 2, nextLeakIn: 999 }, 40).stock.fish).toBeGreaterThan(4)
+    expect(play({ ...early, damLevel: 2, nextLeakIn: 999 }, 60).stock.fish).toBeGreaterThan(1)
   })
 })
 

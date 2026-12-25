@@ -4,6 +4,9 @@ import { finishSite } from './build'
 import { stepDam } from './dam'
 import { accept, release, work } from './factory'
 import { DISHES, type Good, type RawGood } from './goods'
+import { waysOut } from './forks'
+import { stepMarket } from './market'
+import { stepSeason } from './season'
 import { stepHunger } from './hunger'
 import { stepKitchen } from './kitchen'
 import { neighbour, opposite, tileAt, tileIndex, type Dir, type Tile } from './map'
@@ -61,6 +64,8 @@ function replay(state: BaseState, duration: number): BaseState {
 /** Mutates its argument; only ever called on the private copy made above. */
 function step(draft: BaseState, canals: number[], seconds: number): void {
   stepDam(draft, seconds)
+  stepSeason(draft, seconds)
+  stepMarket(draft, seconds)
   stepHunger(draft, seconds)
   stepBeavers(draft, seconds)
   stepRaid(draft, seconds)
@@ -82,7 +87,11 @@ function moveItems(draft: BaseState, canals: number[], seconds: number): void {
     if (!hasWater(draft, tile)) continue
     canal.item.progress = Math.min(1, canal.item.progress + distance)
     if (canal.item.progress < 1) continue
-    if (deliver(draft, neighbour(tile, canal.dir), canal.item.kind, opposite(canal.dir))) canal.item = null
+    const { kind } = canal.item
+    const way = waysOut(canal, kind).find((dir) => deliver(draft, neighbour(tile, dir), kind, opposite(dir)))
+    if (way === undefined) continue
+    canal.item = null
+    if (canal.fork) canal.fork.next = way !== canal.fork.dir
   }
 }
 

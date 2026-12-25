@@ -1,3 +1,5 @@
+import type { Fork } from './forks'
+import { newMarket, type Market } from './market'
 import { BALANCE } from './balance'
 import { BUILDINGS, type BuildingKind, type DecorKind } from './catalog'
 import { GOODS, emptyStock, type Amounts, type Dish, type Friend, type Good, type RawGood } from './goods'
@@ -20,6 +22,7 @@ export interface Canal {
   /** Sides on which a building was deliberately connected to feed this canal. */
   inlets: Dir[]
   item: FloatingItem | null
+  fork: Fork | null
 }
 
 export interface Building extends Tile {
@@ -103,6 +106,9 @@ export interface BaseState {
   rubble: { at: number; kind: DecorKind }[]
   /** For a big valley: seconds until thieves come by daylight. */
   prowl: number
+  /** Seconds since the first spring. */
+  calendar: number
+  market: Market
   leaks: Leak[]
   nextLeakIn: number
   /** Nights won so far. Every night is harder than the last. */
@@ -131,6 +137,8 @@ export function newBase(now: number, seed = 1): BaseState {
     threat: null,
     rubble: [],
     prowl: BALANCE.day.seconds,
+    calendar: 0,
+    market: newMarket(),
     hold: BALANCE.outpost.hold,
     away: [],
     damLevel: 1,
@@ -178,7 +186,7 @@ export function canDig(state: BaseState, tile: Tile): boolean {
 export const isFree = (state: BaseState, tile: Tile): boolean =>
   canDig(state, tile) && state.canals[tileIndex(tile)] === null
 
-const NO_CANAL: readonly BuildingKind[] = ['lodge', 'burrow', 'stable', 'den', 'kitchen', 'tower', 'guild']
+const NO_CANAL: readonly BuildingKind[] = ['lodge', 'burrow', 'stable', 'den', 'kitchen', 'tower', 'guild', 'hive', 'catapult', 'beacon']
 /** Finished buildings that canals can connect to. The kitchen works straight from storage. */
 export function machineOn(state: BaseState, tile: Tile): Building | null {
   const building = buildingOn(state, tile)

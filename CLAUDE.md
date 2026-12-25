@@ -3,7 +3,7 @@
 A mobile base-building game (Clash of Clans meets Hay Day) with animals. You start as a beaver; your dam is the base you expand and defend. `beaver-game` is a working title.
 
 - `docs/game-design.md`: the concept, core loop, first playable version and open questions. **Read before designing or building a feature.** It separates Kris' decisions from proposals.
-- **Status:** playable 3D game in block style with three places: beaver valley, cave and snow outpost, joined by tunnels or a walled road. Buildings that can be turned, production lines (crates, tools, wheels), hunger, walls with levels, families of four species, jobs with ranks, guilds, charms, canals, kitchen, raids per place, saving, offline progress, and colonies: accounts, online saves, visiting, parcels and guards on loan. Live at https://beaver-game-gamma.vercel.app. Not built yet: more biomes, raids between players, native builds.
+- **Status:** playable 3D game in block style with three places: beaver valley, cave and snow outpost, joined by tunnels or a walled road. Buildings that can be turned, production lines (crates, tools, wheels), hunger, walls with levels, families of four species, jobs with ranks, guilds, charms, canals, kitchen, raids per place, trade, seasons, saving, offline progress, and colonies: accounts, online saves, visiting, parcels, guards on loan, a shared lighthouse and friendly raids. Live at https://beaver-game-gamma.vercel.app. Not built yet: more biomes, native builds.
 
 - `docs/online.md`: accounts, database, hosting. **Read before changing anything online.**
 
@@ -37,6 +37,7 @@ TypeScript, three.js, Vite, Vitest. Planned: Capacitor for iOS/Android, with the
 - `src/online/`: accounts, online saves and the colony. The game never waits for it and works without a connection.
 - `src/ui/`: HTML interface on top of the canvas. Buttons use `data-act`, handled in `Game.act`. Texts are in `words.ts`, `sheets.ts` and `hint.ts`. Pictures are photos of the 3D models (`pics.ts`).
 - `src/sim/balance.ts`: every tunable number (rates, caps, dam and recipe costs); building costs, sizes and limits are in `catalog.ts`. No magic numbers elsewhere in the simulation.
+- Prices: the first building of a kind costs `costs[0]`, every next one more (`placeCost`). Every dam level must bring something new (`unlocks`, tested).
 - `advance(state, now)` replays fixed steps for short gaps. For long absences it replays two minutes and scales up what the second minute earned, capped by storage.
 - Saves (`src/sim/save.ts`) have a version number. When `BaseState` changes, update the decoder and its test; when old saves would break, raise the version and migrate them. Changing the map can also affect old saves.
 

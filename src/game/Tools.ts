@@ -4,7 +4,8 @@ import { clearTile, countOf, fits, limitOf, markRock, moveBuilding, placeBuildin
 import { completePath, dragPath, drawCanal, extendPath } from '../sim/canals'
 import { BARRIERS, BUILDINGS, type BuildingKind } from '../sim/catalog'
 import { isLand, tileIndex, type Dir, type Tile } from '../sim/map'
-import type { Ghost } from '../world/Marks'
+import { reachOf } from '../sim/watch'
+import type { Ghost, Reach } from '../world/Marks'
 import { buildingShape } from '../world/Village'
 import type { World } from '../world/World'
 import { ROCK_HEIGHT } from '../world/land'
@@ -47,6 +48,19 @@ export class Tools {
     const { building, at, moving } = this.mode
     const old = this.base.buildings.find((b) => b.id === moving)
     return { at, size: BUILDINGS[building].size, allowed: fits(this.base, building, at, old), shape: buildingShape(building, Math.max(1, old?.level ?? 1)), facing: this.mode.facing }
+  }
+
+  /** How far defences reach: the one being placed or looked at, and faintly the others of its kind. */
+  circles(sheet: string | null): Reach[] {
+    const { mode } = this
+    const seen = sheet?.startsWith('building:') ? this.base.buildings.find((b) => b.id === Number(sheet.slice(9))) : undefined
+    const kind = mode.kind === 'place' ? mode.building : seen?.kind
+    if (!kind || !reachOf(kind, 1)) return []
+    const circle = (of: BuildingKind, at: Tile, level: number, main: boolean): Reach => ({ x: at.x + BUILDINGS[of].size / 2, z: at.y + BUILDINGS[of].size / 2, r: reachOf(of, level)!, main })
+    const held = mode.kind === 'place' ? mode : null
+    const others = this.base.buildings.filter((b) => reachOf(b.kind, 1) && b.id !== held?.moving && (held || b === seen))
+    const own = held && circle(kind, held.at, this.base.buildings.find((b) => b.id === held.moving)?.level ?? 1, true)
+    return [...others.map((b) => circle(b.kind, b, b.level, b === seen)), ...(own ? [own] : [])]
   }
 
   /** Turn what is being placed by a quarter. */

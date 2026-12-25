@@ -7,7 +7,7 @@ import { COLS, DAM_LEFT, DAM_RIGHT, DAM_ROW, ROWS, tileAt, tileIndex } from '../
 
 const SCALE = 6
 const COLOURS: Record<BuildingKind, string> = {
-  lodge: '#d9583f', barn: '#e0a63c', sawmill: '#c98d54', nursery: '#3f7a34', berries: '#7a55c0', kitchen: '#3f8f88', tower: '#dcd6c6', holt: '#6a4a37',
+  lodge: '#d9583f', barn: '#e0a63c', sawmill: '#c98d54', nursery: '#3f7a34', berries: '#7a55c0', kitchen: '#3f8f88', tower: '#dcd6c6', hive: '#e6bb5c', catapult: '#dcd6c6', beacon: '#ffb04a', holt: '#6a4a37',
   burrow: '#d9583f', stable: '#d9583f', den: '#d9583f', guild: '#e8c65a', walrus: '#8a6a5c',
   workshop: '#d2b07c', smithy: '#767d84', wheelwright: '#a9673a', dock: '#9fd0dc',
 }

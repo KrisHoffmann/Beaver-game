@@ -9,11 +9,14 @@ import { CameraRig } from './CameraRig'
 import { DamWall } from './DamWall'
 import { Flow } from './Flow'
 import { Ground } from './Ground'
-import { Marks, type Ghost } from './Marks'
+import { Marks, type Ghost, type Reach } from './Marks'
 import { Nature } from './Nature'
 import { Night } from './Night'
 import { Particles } from './Particles'
 import { Portals } from './Portals'
+import { seasonOf } from '../sim/season'
+import { Shore } from './Shore'
+import { weather } from './view'
 import { Raiders } from './Raiders'
 import { Village, buildingShape } from './Village'
 import { Lake, flowTime } from './water'
@@ -37,11 +40,11 @@ function makeSet(state: BaseState, particles: Particles) {
     night: new Night(state.place, scene, sun, sky, fog),
     ground: new Ground(state), lake: new Lake(state), dam: new DamWall(particles),
     village: new Village(particles), animals: new Animals(state, particles, nature),
-    flow: new Flow(), raiders: new Raiders(particles), portals: new Portals(), marks: new Marks(),
+    flow: new Flow(), raiders: new Raiders(particles), portals: new Portals(), marks: new Marks(), shore: new Shore(),
   }
   scene.add(
     sky, sun, sun.target, set.night.lamps, set.ground.group, set.lake.mesh, set.dam.group, set.village.group, nature.group,
-    set.animals.group, set.flow.group, set.raiders.group, set.portals.group, set.marks.group, particles.mesh,
+    set.animals.group, set.flow.group, set.raiders.group, set.portals.group, set.marks.group, set.shore.group, particles.mesh,
   )
   return set
 }
@@ -92,14 +95,16 @@ export class World {
     this.rig.resize(width, height)
   }
 
-  update(state: BaseState, seconds: number, time: number, path: readonly Tile[], ghost: Ghost | null, links: readonly Connection[]): void {
+  update(state: BaseState, seconds: number, time: number, path: readonly Tile[], ghost: Ghost | null, links: readonly Connection[], circles: readonly Reach[]): void {
     if (state.place !== this.set.place) this.enter(state)
-    const { ground, lake, dam, nature, village, animals, flow, raiders, portals, night, marks, scene } = this.set
+    const { ground, lake, dam, nature, village, animals, flow, raiders, portals, night, marks, scene, shore } = this.set
     flowTime(time)
     this.rig.update(seconds)
+    this.turnSeason(state, seconds)
     ground.update(state)
     lake.update(state, seconds)
     dam.update(state, seconds)
+    shore.update(state, seconds, time, lake.height)
     nature.update(state, this.rig.view(), time)
     village.update(state, seconds, time)
     animals.earshot = this.rig.view()
@@ -109,9 +114,22 @@ export class World {
     portals.update(links, state.place, time)
     night.update(state, seconds, this.rig.target)
     marks.update(path, ghost, time)
+    marks.circles(circles)
     this.particles.update(seconds)
     this.light()
     this.renderer.render(scene, this.rig.camera)
+  }
+
+  private turnSeason(state: BaseState, seconds: number): void {
+    const now = seasonOf(state)
+    const ease = (value: { value: number }, goal: number) => (value.value += (goal - value.value) * Math.min(1, seconds * 0.6))
+    ease(weather.snow, now === 'winter' ? 1 : 0)
+    ease(weather.autumn, now === 'autumn' ? 1 : 0)
+  }
+
+  /** The boat or the lighthouse under a point on the screen. */
+  onWater(state: BaseState, x: number, y: number): 'market' | 'colony' | null {
+    return this.set.shore.at(state, (height) => this.rig.ground(x, y, height))
   }
 
   /** Building under a point on the screen, roof included. */

@@ -1,4 +1,5 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
+import type { Amounts } from '../sim/goods'
 import type { Volunteer } from '../sim/parcels'
 import { ONLINE_KEY, ONLINE_URL } from './config'
 
@@ -83,6 +84,12 @@ export const api = {
   visit: (id: string) => call<string | null>('visit', { p_player: id }),
   sendGoods: (to: string, good: string, amount: number) => call<void>('send_parcel', { p_to: to, p_good: good, p_amount: amount, p_guard: null }),
   sendGuard: (to: string, guard: Volunteer) => call<void>('send_parcel', { p_to: to, p_good: null, p_amount: 0, p_guard: guard }),
+  more: () => call<unknown>('colony_more'),
+  give: (good: string, amount: number) => call<number>('give_project', { p_good: good, p_amount: amount }),
+  openRaids: (open: boolean) => call<void>('open_raids', { p_open: open }),
+  startRaid: (to: string) => call<{ id: number; save: string }>('start_raid', { p_to: to }),
+  finishRaid: (id: number, stars: number, loot: Amounts) => call<void>('finish_raid', { p_raid: id, p_stars: stars, p_loot: loot }),
+  sawRaids: (ids: number[]) => call<void>('saw_raids', { p_ids: ids }),
   took: (ids: number[]) => call<void>('took_parcels', { p_ids: ids }),
 }
 
@@ -91,6 +98,8 @@ const REASONS: Record<string, string> = {
   colony_full: 'That colony is full.',
   not_in_colony: 'You are not in the same colony any more.',
   raid_here: 'You are under attack! Finish the raid first.',
+  raids_closed: 'Raids only work when you both switched them on.',
+  raided_enough: 'They had enough raids for now. Try again later.',
   no_village: 'Their village is not online yet.',
   enough_today: 'That is enough for today. You can send more tomorrow.',
   invalid_credentials: 'That email and password do not belong together.',

@@ -1,6 +1,7 @@
 import { BALANCE } from '../sim/balance'
 import { canPay } from '../sim/base'
-import type { Good } from '../sim/goods'
+import type { Side, Style } from '../sim/friendly'
+import type { Amounts, Good } from '../sim/goods'
 import { SENDABLE, parcelMost, volunteer, whereNeeded, type Parcel } from '../sim/parcels'
 import type { Realm } from '../sim/realm'
 import { rankOf } from '../sim/village'
@@ -8,6 +9,7 @@ import type { Member } from '../online/api'
 import type { OnlineState } from '../online/Online'
 import { button, card, esc, field, head, price, title } from './bits'
 import { beaverPic, pic } from './pics'
+import { sign } from './pics'
 import { GOOD_NAMES, PLACE_WORDS, RANKS, SPECIES_WORDS } from './words'
 
 /** Everything about other players that the interface needs. */
@@ -16,9 +18,11 @@ export interface Social {
   /** Our own places, also while visiting. */
   home: Realm
   /** Set while looking around in somebody else's village. */
-  visiting: { id: string; name: string } | null
+  visiting: { id: string; name: string; raid?: number; result?: { stars: number; loot: Amounts } } | null
   /** Short news, such as "Copied". */
   note: string
+  /** How the next raid on a friend goes. */
+  plan: { side: Side; style: Style }
 }
 
 const trouble = ({ online, note }: Social): string =>
@@ -44,8 +48,20 @@ export function colony(social: Social): string {
   return title(esc(name), `${members.length} ${members.length === 1 ? 'member' : 'members'}. Code <b class="code">${esc(code)}</b>`) + trouble(social) + waiting +
     `<div class="row">${button('net:share', 'Invite somebody')}</div>` +
     (online.invite && online.invite !== code ? `<p class="wish">You have an invitation for another colony. Leave this one first if you want to switch.</p>` : '') +
+    together(social) +
     (others.map((m) => member(m, social)).join('') || '<p class="sub">Nobody else yet. Send a friend the invitation.</p>') +
     account + `<div class="row">${button('open:leave', 'Leave the colony', true, 'plain')}</div>`
+}
+
+/** The lighthouse, and whether we join in with raids. */
+function together({ online }: Social): string {
+  const { more } = online
+  if (!more?.project) return ''
+  const { stage, needs, given } = more.project
+  const wanted = Object.values(needs ?? {}).reduce((a, b) => a + b, 0)
+  const got = Object.values(given).reduce((a, b) => a + b, 0)
+  const light = `<button class="card tap" data-act="open:project">${pic(`lighthouse${stage}`, 'big')}<div><h3>Colony lighthouse</h3><p>${needs ? `Floor ${stage + 1} is ${Math.floor((got / wanted) * 100)}% ready. Build it together!` : 'Finished! Everybody works faster.'}</p></div><span class="more">Open</span></button>`
+  return light + `<div class="card">${pic('raider-valley-0', 'big')}<div><h3>Friendly raids ${more.open ? 'are on' : 'are off'}</h3><p>${more.open ? 'Friends who also switched this on can raid you, and you them. Only a few goods change hands.' : 'Raid each other for fun. Nobody can raid you while this is off.'}</p></div>${button(`net:open:${more.open ? 0 : 1}`, more.open ? 'Switch off' : 'Switch on', !online.busy, more.open ? 'plain' : 'go')}</div>`
 }
 
 const ago = (seen: number | null): string => {
@@ -60,8 +76,11 @@ const ago = (seen: number | null): string => {
 function member(m: Member, social: Social): string {
   const about = m.dam ? `Dam level ${m.dam}, ${m.animals} animals, ${m.nights} nights won. ${ago(m.seen)}.` : 'Still settling in.'
   const alarm = m.alarm ? `<p class="alarm">Their ${PLACE_WORDS[m.alarm].name.toLowerCase()} is in danger! Send a guard.</p>` : ''
-  return `<div class="card">${pic(`lodge${Math.min(6, 1 + (m.dam ?? 0))}`, 'big')}<div><h3>${esc(m.name)}</h3><p>${about}</p>${alarm}</div>
-    <div class="wide two">${button(`net:visit:${m.id}`, 'Visit', Boolean(m.dam) && !social.online.busy, 'plain')}${button(`open:send:${m.id}`, 'Send')}</div></div>`
+  const rival = social.online.more?.members.find((r) => r.id === m.id)
+  const raid = social.online.more?.open && rival?.open ? button(`open:attack:${m.id}`, rival.ready ? 'Raid' : 'Raided', rival.ready && Boolean(m.dam), 'plain') : ''
+  const won = rival?.stars ? `<p class="won">${sign('star')} ${rival.stars} ${rival.stars === 1 ? 'star' : 'stars'}</p>` : ''
+  return `<div class="card">${pic(`lodge${Math.min(6, 1 + (m.dam ?? 0))}`, 'big')}<div><h3>${esc(m.name)}</h3><p>${about}</p>${won}${alarm}</div>
+    <div class="wide two ${raid ? 'three' : ''}">${button(`net:visit:${m.id}`, 'Visit', Boolean(m.dam) && !social.online.busy, 'plain')}${button(`open:send:${m.id}`, 'Send')}${raid}</div></div>`
 }
 
 /** Pack a parcel for somebody. Goods come out of the barn in the valley. */

@@ -1,5 +1,5 @@
 import type { BuildingKind } from './catalog'
-import type { Amounts, Dish, Ore, RawGood } from './goods'
+import type { Amounts, Dish, Good, Ore, RawGood } from './goods'
 
 // Every tunable number lives here, except building costs (catalog.ts). All values are first guesses.
 export const BALANCE = {
@@ -31,7 +31,7 @@ export const BALANCE = {
    */
   damCosts: [
     { plank: 10, stone: 15 },
-    { log: 80, plank: 100, stone: 100 },
+    { log: 150, plank: 220, stone: 200 },
     { plank: 1200, stone: 900, iron: 60 },
     { plank: 2200, stone: 2000, iron: 800, crate: 150 },
     { plank: 4000, stone: 3500, iron: 1500, gold: 800, crystal: 300, crate: 400, tool: 150 },
@@ -55,7 +55,7 @@ export const BALANCE = {
   /** Animals that can work at the same deposit. */
   minersPerDeposit: 3,
   /** Harder ore takes longer to cut, and asks for experienced miners: every rank they lack makes it slower still. */
-  mineSeconds: { stone: 6, iron: 9, gold: 14, crystal: 22 } as Record<Ore, number>,
+  mineSeconds: { stone: 9, iron: 9, gold: 14, crystal: 22 } as Record<Ore, number>,
   oreRank: { stone: 0, iron: 1, gold: 2, crystal: 3 } as Record<Ore, number>,
   slowPerMissingRank: 0.5,
   buildSeconds: 3,
@@ -73,7 +73,7 @@ export const BALANCE = {
   tripsPerLevel: 1,
 
   /** Seconds of work per item in a machine, and the speed gained per building level. */
-  workSeconds: { nursery: 6, sawmill: 2.2, holt: 7, berries: 6, walrus: 7, workshop: 6, smithy: 8, wheelwright: 12, dock: 1.5 } as Partial<Record<BuildingKind, number>>,
+  workSeconds: { nursery: 6, sawmill: 2.2, holt: 15, berries: 9, walrus: 7, workshop: 6, smithy: 8, wheelwright: 12, dock: 1.5 } as Partial<Record<BuildingKind, number>>,
   machineSpeedPerLevel: 0.5,
   /** Finished items a building holds before it pauses. */
   outputBuffer: 3,
@@ -130,10 +130,34 @@ export const BALANCE = {
     health: 0.7,
     reward: 0.4,
   },
+  /** The year of the valley. */
+  season: {
+    fromDamLevel: 2,
+    seconds: 900,
+    farm: { spring: 1.15, summer: 1, autumn: 1.4, winter: 0.5 },
+    appetite: { spring: 1, summer: 1, autumn: 1, winter: 1.4 },
+  },
+  market: {
+    fromDamLevel: 2,
+    orders: 3,
+    seconds: 40,
+    declineSeconds: 120,
+    /** Worth of an order at dam level 1, and how it grows. */
+    worth: 55,
+    worthPower: 1.7,
+    /** Part of that worth that traders pay. */
+    pays: 0.9,
+    charmEvery: 5,
+    value: { log: 1, plank: 2, stone: 2, herb: 3, fish: 2, berry: 2, clam: 4, iron: 6, gold: 12, crystal: 20, crate: 8, tool: 16, wheel: 32, pie: 34, jam: 26, stew: 40 } as Record<Good, number>,
+  },
+  /** What the colony builds together. */
+  colony: { perStage: 0.04, stages: 5, gift: 100 },
+  /** Raids between friends. The server knows the same limits. */
+  friendly: { most: 8, health: 6, herbsEach: 4, mostPerGood: 30, mostLoot: 100, prize: { gold: 5, herb: 10 } },
   hunger: {
     fromDamLevel: 3,
     /** Seconds from well fed to hungry. */
-    seconds: 600,
+    seconds: 300,
     /** Part of the bar that one berry, fish or clam fills. */
     perMeal: 0.5,
     /** Speed of hungry animals. */
@@ -174,6 +198,17 @@ export const BALANCE = {
   parcel: { most: 20, rare: { iron: 10, gold: 5, crystal: 3 }, guardCost: { plank: 15, stone: 15 }, guardNights: 3, guests: 3, remember: 100 },
   guild: { most: 6, perLevel: 0.08, levelsPerHall: 2 },
   guard: { damage: 2, damagePerTier: 1.2, seconds: 0.8, reach: 1.5, speed: 1.35, bruises: 5, bruisesPerTier: 2, dizzySeconds: 7 },
+  /**
+   * Every next building of a kind costs more than the one before: (1 + step * how many there are) ^ power.
+   * Real players filled their barns faster than they could spend.
+   */
+  dearer: { step: 0.5, small: 0.25, power: 1.4, smallKinds: ['nursery', 'berries', 'dock', 'barn'] as BuildingKind[], free: ['lodge', 'barn'] as BuildingKind[] },
+  /** Slow, but it reaches far and hits everybody around. */
+  catapult: { damage: [7, 14, 28], range: [9, 10, 11], seconds: 4, flightSeconds: 0.9, splash: 1.8 },
+  /** Speed that is left for raiders among the bees. */
+  hive: { slow: [0.65, 0.55, 0.45], range: [3.5, 4.5, 5.5] },
+  /** Extra damage for towers and catapults around a signal fire. */
+  beacon: { boost: [0.25, 0.4], range: [7, 9] },
   tower: { damage: [2, 3.5, 6, 11, 18, 28], range: [4.5, 5.5, 6.5, 7.5, 8, 8.5], seconds: 1.2, flightSeconds: 0.35 },
 
   /** The otter moves in once the pond is this deep. */

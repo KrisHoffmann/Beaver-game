@@ -1,6 +1,7 @@
 import type { BuildingKind } from '../sim/catalog'
 import { walrusModel } from './animals'
 import { dock, smithy, wheelwright, workshop } from './factories'
+import { beacon, catapult, hive } from './defences'
 import { C } from './palette'
 import { burrow, den, guild, stable } from './homes'
 import { RED, SLATE, TEAL, THATCH, banner, barrel, chimney, door, logPile, logWalls, pane, roof, stoneWalls, timberWalls } from './parts'
@@ -197,6 +198,9 @@ export function buildingModel(kind: BuildingKind, level: number): Vox {
     case 'guild': return guild(level)
     case 'walrus': return walrus()
     case 'tower': return tower(level)
+    case 'hive': return hive(level)
+    case 'catapult': return catapult(level)
+    case 'beacon': return beacon(level)
     case 'holt': return holt()
     case 'workshop': return workshop(level)
     case 'smithy': return smithy(level)

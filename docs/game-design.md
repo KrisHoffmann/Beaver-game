@@ -183,3 +183,25 @@ A colony is a group of up to 20 friends, joined with a code or an invitation lin
 
 1. Is a big raid once an hour of play the right pace?
 2. Are the daily limits on parcels and guards right?
+
+## Trade, seasons, splitters and playing together (2026-12-25)
+
+Kris approved all of these; numbers and details are first guesses.
+
+- **Traders** (dam 2): up to three orders, no deadlines. They only ask for what the village can make and pay with ore; every fifth order gives a charm. This gives production lines a goal besides the dam.
+- **Seasons** (dam 2): fifteen minutes of play each, only while playing. Autumn farms 140%, winter 50% with 140% appetite.
+- **Splitters**: digging out of a running canal adds one. In turns, or one good to the side.
+- **Lighthouse**: five floors, built by the whole colony, 4% work speed per floor for every member.
+- **Friendly raids**: opt-in, guards go along, small loot, nothing breaks for the friend, and a prize for holding out.
+
+### Slower progress, from play data and feedback
+
+Bob said that fish overflowed and progress was too fast. Measured in the real villages on 2026-12-25, both at dam 3: 8.6 fish a minute against 1.4 eaten, 125 stone a minute for Meike, everything at its cap except iron, and all open building places filled in 3 to 7 minutes.
+
+- Fish and berries are slower, animals eat twice as much, and lodges from level 3 ask for fish and berries.
+- Stone takes longer. Level 3 upgrades and dam 3 cost about twice as much.
+- Every next building of a kind costs more (Kris).
+- Fewer watchtowers per dam level, with new defences instead (Kris): beehive (3), catapult (5), signal fire (7).
+- Watchtowers show their reach as a circle (Kris).
+
+Expected time per dam step from the measured rates: 2 to 3 about 20 minutes, 3 to 4 between 20 and 50 minutes, plus barns, iron and nights.

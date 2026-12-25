@@ -1,9 +1,11 @@
 import { BALANCE } from './balance'
 import { storageCap, type BaseState } from './base'
 import { drawCards } from './charms'
-import { stepGuard, stepTowers } from './defence'
+import { stepGuard } from './defence'
+import { stepTowers } from './watch'
 import { chaseOff, route, stepFox } from './foxes'
-import { frontsOf } from './fronts'
+import { kindIn, type Squad } from './friendly'
+import { frontsOf, type Side } from './fronts'
 import { GOODS, type Amounts, type Good } from './goods'
 import type { PlaceId } from './lands'
 import { TRAITS, kindOf, type RaiderKind } from './pack'
@@ -35,6 +37,8 @@ export interface Shot {
   tower: number
   fox: number
   damage: number
+  /** A big stone that hits everybody around. */
+  splash?: boolean
   /** 0 at the tower, 1 when it lands. */
   flown: number
 }
@@ -53,6 +57,8 @@ export interface Raid {
   day: boolean
   /** Picks the side for thieves by daylight. */
   side: number
+  /** Friends who raid us for fun, instead of real raiders. */
+  squad?: Squad
   stolen: Amounts
   /** Bites taken so far, per barrier tile. */
   bites: Record<number, number>
@@ -144,18 +150,22 @@ export function stepRaid(draft: BaseState, seconds: number): void {
 
 function spawn(draft: BaseState, raid: Raid): void {
   raid.spawnIn = Math.max(R.leastBetween, R.secondsBetween - draft.nights * R.secondsLessPerNight)
-  const kind = kindOf(draft, raid.total - raid.waiting, raid.total)
+  const { squad } = raid
+  const turn = raid.total - raid.waiting
+  const kind = squad ? kindIn(squad, turn) : kindOf(draft, turn, raid.total)
   raid.waiting--
-  const chief = raid.waiting === 0 && !raid.day && chiefComes(draft.nights)
-  const health = (raid.day ? D.health : 1) * R.health * RAIDERS[draft.place].health * R.healthGrowth ** draft.nights * (chief ? R.chiefHealth : 1) * TRAITS[kind].health * (1 - bonus(draft, 'calm'))
+  const chief = raid.waiting === 0 && !raid.day && !squad && chiefComes(draft.nights)
+  const health = squad ? squad.strength[turn]! * TRAITS[kind].health : (raid.day ? D.health : 1) * R.health * RAIDERS[draft.place].health * R.healthGrowth ** draft.nights * (chief ? R.chiefHealth : 1) * TRAITS[kind].health * (1 - bonus(draft, 'calm'))
   const den = draft.rock.length ? darkCorner(draft) : nearestOpen(draft, edgeTile(draft, raid))
   raid.foxes.push({ id: draft.nextId++, kind, chief, health, full: health, den, x: den.x, y: den.y, path: route(draft, den, kind), phase: 'in', broke: 0, work: 0, loot: null })
 }
 
+const EDGE: Record<Side, Tile> = { west: { x: 0, y: 20 }, east: { x: COLS - 1, y: 20 }, south: { x: 20, y: ROWS - 1 } }
+
 /** The pack splits up evenly over the sides it comes from, a few tiles apart. */
 function edgeTile(draft: BaseState, raid: Raid): Tile {
   // By daylight they come from another side every time.
-  const fronts = raid.day ? frontsOf({ ...draft, nights: raid.side }).slice(0, 1) : frontsOf(draft)
+  const fronts = raid.squad ? [{ side: raid.squad.side, at: EDGE[raid.squad.side] }] : raid.day ? frontsOf({ ...draft, nights: raid.side }).slice(0, 1) : frontsOf(draft)
   const { side, at } = fronts[raid.waiting % fronts.length]!
   const aside = Math.floor(random(draft) * 5) - 2
   return side === 'south'
@@ -187,6 +197,11 @@ function nearestOpen(draft: BaseState, edge: Tile): Tile {
 
 function finish(draft: BaseState, raid: Raid): void {
   const won = raid.chased >= raid.total * R.winShare
+  if (raid.squad) {
+    draft.report = { won, damaged: raid.smashed, chased: raid.chased, total: raid.total, stolen: raid.stolen, reward: {} }
+    draft.raid = null
+    return
+  }
   const reward = won ? rewardFor(draft, raid.early) : {}
   const cap = storageCap(draft)
   const share = raid.day ? D.reward : 1

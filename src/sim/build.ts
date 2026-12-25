@@ -1,10 +1,10 @@
 import { BALANCE } from './balance'
-import { canPay, covers, isFree, makeBuilding, pay, type BaseState, type Building } from './base'
+import { canPay, covers, isFree, makeBuilding, pay, type BaseState, type Building, type Canal } from './base'
 import { growFamily } from './beaver'
-import { BUILDINGS, HOMES, type BuildingKind, type DecorKind } from './catalog'
+import { BUILDINGS, BUILDING_KINDS, HOMES, type BuildingKind, type DecorKind } from './catalog'
 import type { Amounts } from './goods'
 import { decorPrice } from './walls'
-import { FIRST_BUILD_ROW, sameTile, tileIndex, type Dir, type Tile } from './map'
+import { FIRST_BUILD_ROW, neighbour, sameTile, tileAt, tileIndex, type Dir, type Tile } from './map'
 
 // Like all actions, these return the same state when the action is not possible.
 
@@ -25,10 +25,26 @@ export const countOf = (state: BaseState, kind: BuildingKind): number =>
 export const belongs = (state: BaseState, kind: BuildingKind): boolean => BUILDINGS[kind].only?.includes(state.place) ?? true
 export const limitOf = (state: BaseState, kind: BuildingKind): number => !belongs(state, kind) ? 0 : BUILDINGS[kind].limit[state.damLevel - 1] ?? 0
 
+/** The first one is cheap; every next one of a kind costs more. The lodge and barn that were there at the start do not count. */
+export function placeCost(state: BaseState, kind: BuildingKind): Amounts {
+  const D = BALANCE.dearer
+  const had = Math.max(0, countOf(state, kind) - (D.free.includes(kind) ? 1 : 0))
+  const factor = (1 + (D.smallKinds.includes(kind) ? D.small : D.step) * had) ** D.power
+  return Object.fromEntries(Object.entries(BUILDINGS[kind].costs[0]!).map(([good, n]) => [good, Math.round(n * factor)]))
+}
+
+/** What the next dam level allows: how many more of each, and whether it is something new. */
+export const unlocks = (state: BaseState): { kind: BuildingKind; more: number; fresh: boolean }[] =>
+  BUILDING_KINDS.filter((kind) => belongs(state, kind)).flatMap((kind) => {
+    const { limit } = BUILDINGS[kind]
+    const [now, then] = [limit[state.damLevel - 1] ?? 0, limit[state.damLevel] ?? 0]
+    return then > now ? [{ kind, more: then - now, fresh: now === 0 }] : []
+  }).sort((a, b) => Number(b.fresh) - Number(a.fresh))
+
 const tripsFor = (level: number): number => BALANCE.tripsBase + level * BALANCE.tripsPerLevel
 
 export function placeBuilding(state: BaseState, kind: BuildingKind, at: Tile, facing: Dir = 0): BaseState {
-  const cost = BUILDINGS[kind].costs[0]!
+  const cost = placeCost(state, kind)
   if (countOf(state, kind) >= limitOf(state, kind) || !canPay(state, cost) || !fits(state, kind, at)) return state
   const building = { ...makeBuilding(state.nextId, kind, at, 0), facing, site: { done: 0, trips: tripsFor(0) } }
   return { ...pay(state, cost), buildings: [...state.buildings, building], nextId: state.nextId + 1 }
@@ -72,7 +88,11 @@ export function placeDecor(state: BaseState, kind: DecorKind, tile: Tile): BaseS
 /** Clear a canal, decoration or tree from a tile. Buildings stay. */
 export function clearTile(state: BaseState, tile: Tile): BaseState {
   const index = tileIndex(tile)
-  if (state.canals[index]) return { ...state, canals: state.canals.map((c, i) => (i === index ? null : c)) }
+  if (state.canals[index]) {
+    // A splitter that pointed here has nothing left to split.
+    const gone = (c: Canal, i: number) => (c.fork && tileIndex(neighbour(tileAt(i), c.fork.dir)) === index ? { ...c, fork: null } : c)
+    return { ...state, canals: state.canals.map((c, i) => (i === index ? null : c && gone(c, i))) }
+  }
   if (state.decor[index]) return { ...state, decor: state.decor.map((d, i) => (i === index ? null : d)) }
   if (!state.trees.some((t) => sameTile(t, tile))) return state
   return { ...state, trees: state.trees.filter((t) => !sameTile(t, tile)) }

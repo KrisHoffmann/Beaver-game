@@ -37,25 +37,3 @@ export function stepGuard(draft: BaseState, raid: Raid, guard: Beaver, seconds: 
   const next = guard.path[0]
   if (next && stride(guard, next, BALANCE.walkSpeed * G.speed * seconds)) guard.path.shift()
 }
-
-export function stepTowers(draft: BaseState, raid: Raid, seconds: number): void {
-  const T = BALANCE.tower
-  for (const shot of raid.shots) {
-    shot.flown += seconds / T.flightSeconds
-    const fox = raid.foxes.find((f) => f.id === shot.fox)
-    if (shot.flown >= 1 && fox) fox.health -= shot.damage
-  }
-  raid.shots = raid.shots.filter((s) => s.flown < 1)
-  for (const tower of draft.buildings) {
-    if (tower.kind !== 'tower' || tower.level === 0 || tower.site?.repair) continue
-    tower.work = Math.max(0, tower.work - seconds)
-    if (tower.work > 0) continue
-    // Aim at the fox that has come furthest.
-    const near = raid.foxes.filter((f) => f.health > 0 && gap(tower, f) <= T.range[tower.level - 1]!)
-    const fox = near.sort((a, b) => a.path.length - b.path.length)[0]
-    if (!fox) continue
-    tower.work = T.seconds
-    raid.shots.push({ tower: tower.id, fox: fox.id, damage: T.damage[tower.level - 1]! * defence(draft) * (1 + bonus(draft, 'tower')), flown: 0 })
-  }
-}
-

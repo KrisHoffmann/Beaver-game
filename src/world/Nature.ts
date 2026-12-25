@@ -6,7 +6,7 @@ import { ORES } from '../sim/goods'
 import { LANDS, type PlaceId } from '../sim/lands'
 import { COLS, DAM_LEFT, DAM_RIGHT, DAM_ROW, ROWS, tileIndex } from '../sim/map'
 import { BASIN_FLOOR, MARGIN, landHeight } from './land'
-import { BLOCK, blocks, calm } from './view'
+import { BLOCK, outdoors, calm } from './view'
 
 export interface Window {
   left: number
@@ -30,7 +30,7 @@ class Copies {
 
   constructor(shapes: BufferGeometry[], most: number, shadows = true) {
     this.meshes = shapes.map((shape) => {
-      const mesh = new InstancedMesh(shape, blocks, most)
+      const mesh = new InstancedMesh(shape, outdoors, most)
       mesh.frustumCulled = false
       mesh.castShadow = shadows
       mesh.receiveShadow = true

@@ -1,4 +1,4 @@
-import { BoxGeometry, Color, DynamicDrawUsage, Group, InstancedMesh, Mesh, MeshBasicMaterial, MeshLambertMaterial, Object3D, type BufferGeometry } from 'three'
+import { BoxGeometry, CircleGeometry, Color, DynamicDrawUsage, Group, InstancedMesh, Mesh, MeshBasicMaterial, MeshLambertMaterial, Object3D, RingGeometry, type BufferGeometry } from 'three'
 import type { Tile } from '../sim/map'
 
 /** Something being placed: its shape, where, and whether it may stand there. */
@@ -9,6 +9,16 @@ export interface Ghost {
   allowed: boolean
   facing: number
 }
+
+/** How far something reaches, around the middle of a building. */
+export interface Reach {
+  x: number
+  z: number
+  r: number
+  /** Others are fainter than the one it is about. */
+  main: boolean
+}
+const LINE = 0.09
 
 /** Helpers on the ground while the player digs or builds. */
 export class Marks {
@@ -26,6 +36,29 @@ export class Marks {
     this.ghost.castShadow = true
     this.ghost.visible = false
     this.group.add(this.tiles, this.ghost)
+  }
+
+  private readonly rings: Mesh[] = []
+  private readonly line = [0.95, 0.4].map((opacity) => new MeshBasicMaterial({ color: 0xffe9a8, transparent: true, opacity, depthWrite: false }))
+  private readonly glow = [0.16, 0.05].map((opacity) => new MeshBasicMaterial({ color: 0xffe9a8, transparent: true, opacity, depthWrite: false }))
+  private reach = ''
+
+  /** Circles that show how far towers reach. */
+  circles(all: readonly Reach[]): void {
+    const look = JSON.stringify(all)
+    if (look === this.reach) return
+    this.reach = look
+    for (const mesh of this.rings) mesh.geometry.dispose()
+    this.group.remove(...this.rings)
+    this.rings.length = 0
+    for (const { x, z, r, main } of all) for (const part of ['line', 'glow'] as const) {
+      const mesh = new Mesh(part === 'line' ? new RingGeometry(r - LINE, r, 72) : new CircleGeometry(r, 48), this[part][main ? 0 : 1])
+      mesh.rotation.x = -Math.PI / 2
+      mesh.position.set(x, part === 'line' ? 0.07 : 0.06, z)
+      mesh.renderOrder = 2
+      this.rings.push(mesh)
+    }
+    if (this.rings.length) this.group.add(...this.rings)
   }
 
   update(path: readonly Tile[], ghost: Ghost | null, time: number): void {

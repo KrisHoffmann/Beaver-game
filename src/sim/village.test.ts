@@ -71,7 +71,7 @@ describe('beaver families', () => {
     const seen: string[] = []
     for (let level = 1; level <= 5; level++) {
       if (level > 1) {
-        state = upgradeBuilding({ ...state, stock: { ...state.stock, log: 99, stone: 99, plank: 99 } }, 1)
+        state = upgradeBuilding({ ...state, stock: { ...state.stock, log: 300, stone: 300, plank: 300, fish: 300, berry: 300 } }, 1)
         expect(lodge(state).site).not.toBeNull()
         state = play(state, 75)
       }
