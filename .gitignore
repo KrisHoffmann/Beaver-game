@@ -20,3 +20,4 @@ keystore.properties
 # hosting
 .vercel/
 .vercel
+.playlog/

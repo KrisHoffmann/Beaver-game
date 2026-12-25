@@ -18,6 +18,7 @@ Keep this file short: current rules and state only. Feature history and the "why
 | `npm run typecheck` / `npm run lint` | TypeScript / ESLint |
 | `npm run build` | Type-check plus production build |
 | `node scripts/check-online.mjs` | Tries to cheat the real server with temporary players. Run after every database change |
+| `node scripts/watch-play.mjs [minutes]` | Logs how the online villages grow, read-only, to `.playlog/` (gitignored). Use it to tune balance |
 | `vercel deploy --prod` | Put the game online. Only when Kris asks |
 
 Before each commit: tests, typecheck and lint pass. For visual changes, also look at the running game.
