@@ -77,7 +77,7 @@ function fromSmallMap(old: Record<string, unknown>, now: number): BaseState {
   return {
     ...fresh,
     stock,
-    damLevel: whole(old.damLevel, 1, 3, 1),
+    damLevel: whole(old.damLevel, 1, BALANCE.damCosts.length + 1, 1),
     hearts: amounts(FRIENDS, hearts, BALANCE.maxHearts),
     otterMet: old.otterMet === true,
   }
@@ -100,7 +100,7 @@ function read(saved: Record<string, unknown>, now: number, place: PlaceId, commo
     threat: outpost ? number(saved.threat, 1, BALANCE.outpost.threatSeconds, BALANCE.outpost.graceSeconds) : null,
     hold: outpost ? whole(saved.hold, 1, BALANCE.outpost.hold, BALANCE.outpost.hold) : BALANCE.outpost.hold,
     away: outpost ? list(saved.away).map((id) => whole(id, 0, 1e9, 0)).filter((id) => buildings.some((b) => b.id === id)).slice(0, BALANCE.outpost.evacuees) : [],
-    damLevel: whole(saved.damLevel, 1, 3, 1),
+    damLevel: whole(saved.damLevel, 1, BALANCE.damCosts.length + 1, 1),
     stock: amounts(GOODS, saved.stock, MAX_STOCK),
     hearts: amounts(FRIENDS, saved.hearts, BALANCE.maxHearts),
     otterMet: saved.otterMet === true,

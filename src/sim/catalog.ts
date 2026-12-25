@@ -10,7 +10,7 @@ export interface BuildingInfo {
   /** Cost per level; the first one is for placing it. */
   costs: Amounts[]
   /** How many you may have, per dam level. */
-  limit: [number, number, number]
+  limit: number[]
   /** Where it can be built. Everywhere when left out. */
   only?: PlaceId[]
 }
@@ -19,22 +19,22 @@ export const BUILDINGS: Record<BuildingKind, BuildingInfo> = {
   lodge: {
     size: 2,
     costs: [{ log: 20, stone: 10 }, { stone: 20, plank: 3 }, { stone: 30, plank: 15 }, { stone: 45, plank: 30 }, { stone: 80, plank: 60 }, { iron: 40, gold: 30, plank: 60 }],
-    limit: [2, 4, 8],
+    limit: [2, 4, 8, 9, 10, 12],
   },
   // Homes of other animals. Their families grow just like those of the beavers.
-  burrow: { size: 2, costs: [{ stone: 25, log: 15 }, { stone: 30, iron: 5 }, { iron: 20, plank: 15 }, { iron: 30, gold: 10 }, { gold: 25, plank: 40 }, { crystal: 20, gold: 30 }], limit: [1, 3, 5], only: ['cave'] },
-  stable: { size: 2, costs: [{ log: 25, herb: 8 }, { plank: 15, herb: 15 }, { plank: 25, iron: 10 }, { plank: 40, gold: 10 }, { gold: 25, herb: 40 }, { crystal: 20, herb: 50 }], limit: [1, 3, 5], only: ['snow'] },
-  den: { size: 2, costs: [{ stone: 40, clam: 10 }, { stone: 40, clam: 20 }, { iron: 25, clam: 20 }, { iron: 40, gold: 15 }, { gold: 35, clam: 40 }, { crystal: 25, gold: 40 }], limit: [1, 2, 4], only: ['snow'] },
-  barn: { size: 2, costs: [{ log: 20 }, { log: 30, stone: 25 }, { plank: 50, stone: 60 }, { iron: 50, plank: 100, stone: 100 }], limit: [1, 2, 3] },
-  sawmill: { size: 2, costs: [{ log: 12 }, { log: 20, stone: 20 }, { plank: 30, stone: 40 }], limit: [1, 2, 3] },
-  nursery: { size: 1, costs: [{ log: 6 }, { plank: 8, stone: 6 }, { plank: 20, stone: 16 }], limit: [2, 4, 6], only: ['valley'] },
-  berries: { size: 1, costs: [{ log: 5, plank: 2 }, { plank: 8, stone: 6 }, { plank: 20, stone: 16 }], limit: [0, 2, 4], only: ['valley'] },
-  kitchen: { size: 2, costs: [{ plank: 12, stone: 12 }, { plank: 25, stone: 25 }, { plank: 50, stone: 50 }], limit: [0, 1, 1], only: ['valley'] },
-  tower: { size: 1, costs: [{ log: 10, stone: 10 }, { plank: 15, stone: 20 }, { plank: 35, stone: 45 }, { iron: 40, crystal: 12, stone: 60 }], limit: [2, 5, 9] },
-  guild: { size: 2, costs: [{ plank: 25, stone: 35 }, { iron: 20, plank: 40 }, { gold: 25, iron: 40, plank: 60 }], limit: [0, 1, 1], only: ['valley'] },
+  burrow: { size: 2, costs: [{ stone: 25, log: 15 }, { stone: 30, iron: 5 }, { iron: 20, plank: 15 }, { iron: 30, gold: 10 }, { gold: 25, plank: 40 }, { crystal: 20, gold: 30 }], limit: [1, 3, 5, 6, 7, 8], only: ['cave'] },
+  stable: { size: 2, costs: [{ log: 25, herb: 8 }, { plank: 15, herb: 15 }, { plank: 25, iron: 10 }, { plank: 40, gold: 10 }, { gold: 25, herb: 40 }, { crystal: 20, herb: 50 }], limit: [1, 3, 5, 6, 7, 8], only: ['snow'] },
+  den: { size: 2, costs: [{ stone: 40, clam: 10 }, { stone: 40, clam: 20 }, { iron: 25, clam: 20 }, { iron: 40, gold: 15 }, { gold: 35, clam: 40 }, { crystal: 25, gold: 40 }], limit: [1, 2, 4, 5, 6, 7], only: ['snow'] },
+  barn: { size: 2, costs: [{ log: 20 }, { log: 30, stone: 25 }, { plank: 50, stone: 60 }, { iron: 50, plank: 100, stone: 100 }, { iron: 80, plank: 250, stone: 250 }, { gold: 60, plank: 450, stone: 450 }], limit: [1, 2, 3, 3, 4, 5] },
+  sawmill: { size: 2, costs: [{ log: 12 }, { log: 20, stone: 20 }, { plank: 30, stone: 40 }], limit: [1, 2, 3, 4, 4, 5] },
+  nursery: { size: 1, costs: [{ log: 6 }, { plank: 8, stone: 6 }, { plank: 20, stone: 16 }], limit: [2, 4, 6, 8, 9, 10], only: ['valley'] },
+  berries: { size: 1, costs: [{ log: 5, plank: 2 }, { plank: 8, stone: 6 }, { plank: 20, stone: 16 }], limit: [0, 2, 4, 5, 6, 6], only: ['valley'] },
+  kitchen: { size: 2, costs: [{ plank: 12, stone: 12 }, { plank: 25, stone: 25 }, { plank: 50, stone: 50 }], limit: [0, 1, 1, 1, 1, 1], only: ['valley'] },
+  tower: { size: 1, costs: [{ log: 10, stone: 10 }, { plank: 15, stone: 20 }, { plank: 35, stone: 45 }, { iron: 40, crystal: 12, stone: 60 }], limit: [2, 5, 9, 11, 13, 16] },
+  guild: { size: 2, costs: [{ plank: 25, stone: 35 }, { iron: 20, plank: 40 }, { gold: 25, iron: 40, plank: 60 }], limit: [0, 1, 1, 1, 1, 1], only: ['valley'] },
   // Olive's home stands there from the start.
-  holt: { size: 1, costs: [{}], limit: [0, 0, 0] },
-  walrus: { size: 1, costs: [{}], limit: [0, 0, 0] },
+  holt: { size: 1, costs: [{}], limit: [0, 0, 0, 0, 0, 0] },
+  walrus: { size: 1, costs: [{}], limit: [0, 0, 0, 0, 0, 0] },
 }
 
 export const DECOR: Record<DecorKind, Amounts> = {

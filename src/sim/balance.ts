@@ -14,17 +14,26 @@ export const BALANCE = {
   canalSpeedBase: 1.2,
   canalSpeedPerLevel: 0.3,
   /** Size of the watered land below the dam, per dam level: half the width, and the depth. */
-  waterWidth: [11, 16, 26],
-  waterDepth: [12, 17, 34],
+  waterWidth: [11, 16, 26, 30, 34, 40],
+  waterDepth: [12, 17, 34, 38, 42, 46],
   /** Watered land lost per open leak. It never shrinks below dam level 1. */
   leakLoss: 1.5,
 
   /** Leaks start at dam level 2, so the first minutes stay calm. */
   leakFromDamLevel: 2,
-  leakEverySeconds: [60, 60, 45],
+  leakEverySeconds: [60, 60, 45, 45, 40, 40],
   maxLeaks: 3,
   repairSeconds: 5,
-  damCosts: [{ plank: 10, stone: 15 }, { plank: 40, stone: 50, log: 30 }] as Amounts[],
+  /** From level 3 on this needs more storage than one small barn, so the whole village has to grow along. */
+  damCosts: [
+    { plank: 10, stone: 15 },
+    { log: 80, plank: 100, stone: 100 },
+    { log: 250, plank: 600, stone: 600 },
+    { plank: 2000, stone: 2000, iron: 200 },
+    { plank: 4000, stone: 4000, gold: 250, crystal: 120 },
+  ] as Amounts[],
+  /** Nights the village must have survived before each of those upgrades. */
+  damNights: [0, 1, 2, 4, 7],
 
   walkSpeed: 1.7,
   /** Walking on a path is faster. */
@@ -63,7 +72,7 @@ export const BALANCE = {
   /** Other goods that can queue inside a sawmill on their way through. */
   passBuffer: 3,
   /** Storage per good, per barn level. */
-  barnSpace: [60, 120, 240, 480],
+  barnSpace: [60, 120, 240, 480, 800, 1200],
 
   /** Night raids. The player decides when night falls; nothing is ever stolen while away. */
   raid: {

@@ -14,16 +14,17 @@ const pages = (): Page[] => [
   { pic: 'beaver-helper-1-1', name: 'Welcome to the valley!', text: 'I’m your first beaver. Together we turn this quiet valley into a big village. I work by myself: you decide what we build and where.' },
   { pic: 'sawmill1', name: 'Look, tap, build', text: `${lookAround()} Tap a building or an animal to see what it can do. New buildings are under Build.` },
   { pic: 'dig', name: 'Canals do the carrying', text: 'A nursery grows logs, a sawmill cuts them into planks. Dig canals between them and to the barn, and the goods float there by themselves.' },
+  { pic: 'tower1', name: 'Prepare for the foxes', text: 'Foxes come at night for the goods in your barn. A watchtower chases them off, and walls and fences slow them down. You choose when night falls, so build your defence first.' },
   { pic: 'beaver-guard-1-1', name: 'I’ll show you the way', text: 'Follow my advice at the top of the screen. The button you need lights up. Nothing can go wrong: your valley is never lost, and everything can be moved.' },
 ]
 
 /** A short introduction for a new village. */
-export function intro(at: number): string {
+export function intro(at: number, started: boolean): string {
   const all = pages()
   const page = all[at] ?? all[0]!
   const last = at >= all.length - 1
   return head(page.pic, page.name, page.text) + `<div class="dots" role="img" aria-label="Page ${at + 1} of ${all.length}">${all.map((_, i) => `<i class="${i === at ? 'on' : ''}"></i>`).join('')}</div>` +
-    `<div class="row">${last ? '' : button('close', 'Skip', true, 'plain')}${last ? button('close', 'Let’s build!') : button(`open:intro:${at + 1}`, 'Next')}</div>`
+    `<div class="row">${last ? '' : button('close', 'Skip', true, 'plain')}${last ? started ? button('open:lessons', 'See my steps') : button('close', 'Let’s build!') : button(`open:intro:${at + 1}`, 'Next')}</div>`
 }
 
 /** Always there to read back, from the menu. */
@@ -43,4 +44,4 @@ export function help(): string {
 }
 
 export const menu = (): string =>
-  title('Menu') + `<div class="row">${button('open:help', 'How to play')}</div><div class="row">${button('open:intro:0', 'See the introduction again', true, 'plain')}</div><div class="row">${button('open:restart', 'Start a new game', true, 'plain')}</div>`
+  title('Menu') + `<div class="row">${button('open:help', 'How to play')}</div><div class="row">${button('open:intro:0', 'Restart the tutorial')}</div><div class="row">${button('open:restart', 'Start a new game', true, 'plain')}</div>`

@@ -126,9 +126,13 @@ Recipes that mix biomes give a reason to go back.
 - **Charms:** after each chief (every fifth night won) pick one of three cards: common (5 nights won), rare or legendary (mostly forever). They count nights won, not days, so nobody has to play every day.
 - Balance check by simulation: one tower and one guard hold the first cave night; the first snow night needs two level 2 towers and two guards, which hold about five cave nights or three in the snow; night 17 in the snow needs more than four level 4 towers and five guards.
 
+## Dam levels and pace (extended 2026-12-25)
+
+First real play: a new player reached dam level 3, then the maximum, within 28 minutes, with a level 1 barn and no night survived. So there are now six levels. From level 3 on they need bigger barns, and nights survived (`damCosts`, `damNights` in `balance.ts`). `node scripts/watch-play.mjs` logs how the online villages grow, to tune this with real play.
+
 ## Learning the game (built 2026-12-25)
 
-Four short introduction cards, then eight first steps in the advice at the top (sawmill, nursery, two canals, lodge, watchtower, first night, dam). The button that is needed lights up and signs hang above the buildings (`src/ui/hint.ts`, `guide.ts`). "How to play" is always in the menu. Dragging from building to building always makes a canal: it finds its own way when the drawn line is blocked. On a laptop: drag or right mouse button, wheel, arrow keys or WASD.
+Five short introduction cards, then nine first steps in the advice at the top (sawmill, nursery, two canals, lodge, watchtower, walls, first night, dam). Menu > Restart the tutorial shows the cards again and then a list with what the village already has ticked off (`src/ui/lessons.ts`). The button that is needed lights up and signs hang above the buildings (`src/ui/hint.ts`, `guide.ts`). "How to play" is always in the menu. Dragging from building to building always makes a canal: it finds its own way when the drawn line is blocked. On a laptop: drag or right mouse button, wheel, arrow keys or WASD.
 
 ## Colonies (built 2026-12-25, first version)
 

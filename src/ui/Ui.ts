@@ -1,5 +1,5 @@
 import { BALANCE } from '../sim/balance'
-import { canPay, damCost, storageCap, type BaseState } from '../sim/base'
+import { canRaiseDam, storageCap, type BaseState } from '../sim/base'
 import { fits } from '../sim/build'
 import { BUILDINGS, DECOR } from '../sim/catalog'
 import { DISHES, GOODS, type Dish, type Good } from '../sim/goods'
@@ -208,12 +208,11 @@ function bar(state: BaseState, mode: Mode): string {
   if (mode.kind === 'decor') {
     return `<div class="placing">${pic(mode.decor, 'big')}<div><b>${DECOR_WORDS[mode.decor].name}</b><div class="chips">${price(state, DECOR[mode.decor])}</div></div><button class="btn go" data-act="mode:look">Done</button></div>`
   }
-  const cost = damCost(state)
   const tool = (action: string, picture: string, label: string, on = false, extra = '') =>
     `<button class="tool ${extra}" data-act="${action}" ${action.startsWith('mode') ? `aria-pressed="${on}"` : ''}>${pic(picture)}<span>${label}</span></button>`
   const toggle = (kind: 'dig' | 'clear' | 'mine', label: string) => tool(`mode:${mode.kind === kind ? 'look' : kind}`, kind === 'mine' ? 'beaver-miner-1-1' : kind, mode.kind === kind ? 'Done' : label, mode.kind === kind)
   return `<nav>${state.rock.length ? toggle('mine', 'Mine') : ''}${tool('open:build', 'build', 'Build')}${toggle('dig', 'Canal')}${toggle('clear', 'Clear')}
-    ${tool('open:dam', 'dam', 'Dam', false, cost && canPay(state, cost) ? 'ready' : '')}${tool('open:village', 'beaver-helper-1-1', 'Village')}</nav>`
+    ${tool('open:dam', 'dam', 'Dam', false, canRaiseDam(state) ? 'ready' : '')}${tool('open:village', 'beaver-helper-1-1', 'Village')}</nav>`
 }
 
 const actionOf = (target: EventTarget | null): string | null =>

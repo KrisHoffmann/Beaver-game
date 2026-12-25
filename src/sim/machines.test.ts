@@ -4,6 +4,7 @@ import { BALANCE } from './balance'
 import { canPay, canalSpeed, hasWater, newBase, raiseDam, storageCap } from './base'
 import { clearTile } from './build'
 import { extendPath } from './canals'
+import { BUILDINGS } from './catalog'
 import { collectDish, cook, feed } from './kitchen'
 import { LANDS } from './lands'
 import { tileIndex } from './map'
@@ -99,10 +100,30 @@ describe('dam', () => {
     expect(hasWater({ ...village({}, [], 2), leaks }, t(20, 16))).toBe(true)
   })
   it('has costs that fit in the barns', () => {
-    BALANCE.damCosts.forEach((cost) => {
-      const full = village(Object.fromEntries(Object.keys(cost).map((k) => [k, BALANCE.barnSpace[0]])))
+    BALANCE.damCosts.forEach((cost, i) => {
+      // The best barn level that is reasonable by then, times the barns allowed at this dam level.
+      const room = BUILDINGS.barn.limit[i]! * BALANCE.barnSpace[[0, 1, 2, 4, 5][i]!]!
+      const full = village(Object.fromEntries(Object.keys(cost).map((k) => [k, room])))
       expect(canPay(full, cost)).toBe(true)
     })
+  })
+  it('grows to level 6, but only after enough nights', () => {
+    const rich = { log: 9999, plank: 9999, stone: 9999, iron: 9999, gold: 9999, crystal: 9999 }
+    let state = village(rich)
+    BALANCE.damNights.forEach((nights, i) => {
+      if (nights) expect(raiseDam({ ...state, nights: nights - 1 }).damLevel).toBe(i + 1)
+      state = raiseDam({ ...state, nights })
+      expect(state.damLevel).toBe(i + 2)
+    })
+    expect(reload(state, 0)?.damLevel).toBe(6)
+    expect(raiseDam(state)).toBe(state)
+  })
+  it('has every number for every level', () => {
+    const levels = BALANCE.damCosts.length + 1
+    expect(BALANCE.damNights).toHaveLength(levels - 1)
+    for (const list of [BALANCE.waterWidth, BALANCE.waterDepth, BALANCE.leakEverySeconds]) expect(list).toHaveLength(levels)
+    for (const { limit } of Object.values(BUILDINGS)) expect(limit).toHaveLength(levels)
+    expect(BALANCE.barnSpace).toHaveLength(BUILDINGS.barn.costs.length)
   })
 })
 
@@ -137,7 +158,7 @@ describe('saving', () => {
     }
     const odd = { ...newBase(0), stock: { ...newBase(0).stock, plank: -5 }, damLevel: 40, beavers: [], updatedAt: 9e15 }
     const fixed = reload(odd, 1000)
-    expect(fixed).toMatchObject({ stock: { plank: 0 }, damLevel: 3, updatedAt: 1000 })
+    expect(fixed).toMatchObject({ stock: { plank: 0 }, damLevel: 6, updatedAt: 1000 })
     expect(fixed?.beavers).toHaveLength(1)
     expect(reload({ ...newBase(0), rock: [1, 2] }, 0)?.rock).toEqual([])
   })

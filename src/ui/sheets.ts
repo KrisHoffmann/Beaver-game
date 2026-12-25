@@ -1,5 +1,5 @@
 import { BALANCE } from '../sim/balance'
-import { canPay, damCost, isActive, otterHere, storageCap, type BaseState, type Building } from '../sim/base'
+import { canPay, canRaiseDam, damCost, damNightsLeft, isActive, otterHere, storageCap, type BaseState, type Building } from '../sim/base'
 import { belongs, countOf, limitOf, upgradeCost } from '../sim/build'
 import { BUILDINGS, BUILDING_KINDS, DECOR, DECOR_KINDS, HOMES } from '../sim/catalog'
 import { DISHES, FAVOURITE, GOODS, type Dish } from '../sim/goods'
@@ -9,6 +9,7 @@ import { here, type Outpost, type Realm } from '../sim/realm'
 import { RECIPES, missing } from '../sim/status'
 import { button, card, gift, head, list, price, title } from './bits'
 import { help, intro, menu } from './guide'
+import { lessons } from './lessons'
 import { animal, charms, guild, member, village } from './guilds'
 import { account, colony, forget, leave, login, parcels, send, type Social } from './colony'
 import { pic, sign } from './pics'
@@ -16,7 +17,7 @@ import { refuge } from './refuge'
 import { fallen, link, world } from './places'
 import { BUILDING_WORDS, DECOR_WORDS, GOOD_NAMES, LODGE_NEXT, PLACE_WORDS } from './words'
 
-export type Sheet = 'build' | 'dam' | 'village' | 'otter' | 'menu' | 'hello' | 'welcome' | 'night' | 'dawn' | 'walrus' | 'charms' | 'world' | 'fallen' | 'help' | 'restart' | `intro:${number}` | 'colony' | 'login' | 'account' | 'parcels' | 'leave' | 'forget' | `send:${string}` | `refuge:${string}` | `link:${string}` | `guild:${string}` | `building:${number}` | `beaver:${number}`
+export type Sheet = 'build' | 'dam' | 'village' | 'otter' | 'menu' | 'hello' | 'welcome' | 'night' | 'dawn' | 'walrus' | 'charms' | 'world' | 'fallen' | 'help' | 'lessons' | 'restart' | `intro:${number}` | 'colony' | 'login' | 'account' | 'parcels' | 'leave' | 'forget' | `send:${string}` | `refuge:${string}` | `link:${string}` | `guild:${string}` | `building:${number}` | `beaver:${number}`
 
 export function sheetHtml(sheet: Sheet, realm: Realm, message: string, social: Social): string {
   const state = here(realm)
@@ -52,7 +53,8 @@ export function sheetHtml(sheet: Sheet, realm: Realm, message: string, social: S
     }
     case 'menu': return menu()
     case 'help': return help()
-    case 'intro': return intro(Number(id))
+    case 'lessons': return lessons(realm.places.valley)
+    case 'intro': return intro(Number(id), realm.places.valley.buildings.some((b) => b.kind === 'sawmill'))
     case 'restart':
       return title('Start over?', social.online.name ? 'This erases your village, here and online.' : 'This erases your village on this device.') +
         `<div class="row">${button('close', 'Keep playing')}${button('reset', 'Start a new game', true, 'danger')}</div>`
@@ -132,10 +134,13 @@ function recipes(realm: Realm, state: BaseState): string {
 
 function dam(state: BaseState): string {
   const cost = damCost(state)
-  const after = ['Water reaches further, more buildings, and a deeper lake may attract somebody…', 'The whole valley turns green, with room for four families.'][state.damLevel - 1]
+  const nights = damNightsLeft(state)
+  const after = ['Water reaches further, more buildings, and a deeper lake may attract somebody…', 'The whole valley turns green, with room for eight families.',
+    'Bigger barns, more towers and faster canals.', 'Banners on the dam, and room for ten families.', 'A golden dam with crystal lights. The pride of all beavers!'][state.damLevel - 1]
   const levels = BALANCE.waterWidth.map((_, i) => `<i class="${i < state.damLevel ? 'on' : ''}"></i>`).join('')
   return head('dam', `Dam level ${state.damLevel}`, after ?? 'As high as it goes. The whole valley has water!') + `<div class="gauge" aria-hidden="true">${levels}</div>` +
-    (cost ? `<div class="row">${price(state, cost)}${button('dam', 'Raise the dam', canPay(state, cost))}</div>` : '')
+    (cost && nights ? `<p class="wish">First survive ${nights} more ${nights === 1 ? 'night' : 'nights'}. A bigger village must be able to defend itself.</p>` : '') +
+    (cost ? `<div class="row">${price(state, cost)}${button('dam', 'Raise the dam', canRaiseDam(state))}</div>` : '')
 }
 
 function night(state: BaseState): string {

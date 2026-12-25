@@ -1,6 +1,6 @@
 import { Group, Mesh } from 'three'
 import { C } from '../models/palette'
-import { stoneWalls } from '../models/parts'
+import { banner, stoneWalls } from '../models/parts'
 import { Vox, noise } from '../models/voxel'
 import type { BaseState } from '../sim/base'
 import { DAM_LEFT, DAM_RIGHT, DAM_ROW } from '../sim/map'
@@ -9,7 +9,7 @@ import type { Particles } from './Particles'
 import { BLOCK, blocks } from './view'
 
 /** Height of the wall per dam level. */
-export const WALL_HEIGHT = [0.9, 1.5, 2.1]
+export const WALL_HEIGHT = [0.9, 1.5, 2.1, 2.4, 2.7, 3]
 const LENGTH = (DAM_RIGHT - DAM_LEFT + 1) * 10
 
 /** The dam: stacked trunks with stone buttresses. A higher level looks sturdier. */
@@ -68,14 +68,17 @@ function damModel(level: number, { trunks, crest }: Look): Vox {
     v.box(x, height, 1, 1, 1, 6, noise(x, 1) > 0.45 ? crest[0] : crest[1], 0.08)
     if (noise(x, 7) > 0.82) v.box(x, 0, 9, 2, 1 + Math.floor(noise(x, 8) * 2), 1, C.stone)
   }
-  const step = level === 1 ? 50 : level === 2 ? 40 : 25
+  const step = level === 1 ? 50 : level === 2 ? 40 : level < 5 ? 25 : 20
   for (let x = step / 2; x < LENGTH; x += step) {
     const at = Math.round(x) - 2
     if (level === 1) v.box(at, 0, 8, 2, height + 3, 2, C.bark).box(at, height + 3, 8, 2, 1, 2, C.pale)
     else {
       stoneWalls(v, at - 1, 0, 5, 5, height + 1, 5)
       v.box(at - 1, height + 1, 5, 5, 1, 5, C.stoneLight)
-      if (level === 3) v.box(at + 1, height + 2, 7, 1, 3, 1, C.bark).box(at, height + 5, 6, 3, 2, 3, C.glow, 0).box(at, height + 7, 6, 3, 1, 3, C.iron)
+      if (level >= 4) v.box(at - 1, Math.round(height / 2), 10, 5, 1, 1, C.iron).box(at - 1, 2, 10, 5, 1, 1, C.iron)
+      if (level >= 5) banner(v, at + 3, height + 2, 6, 9, level === 6 ? C.teal : C.red)
+      if (level === 6) v.box(at - 1, height + 1, 5, 5, 1, 5, C.gold).box(at, height + 8, 7, 3, 2, 1, 0x6fd0d8)
+      if (level >= 3) v.box(at + 1, height + 2, 7, 1, 3, 1, C.bark).box(at, height + 5, 6, 3, 2, 3, C.glow, 0).box(at, height + 7, 6, 3, 1, 3, C.iron)
     }
   }
   return v

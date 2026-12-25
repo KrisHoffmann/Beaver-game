@@ -1,5 +1,5 @@
 import { BALANCE } from '../sim/balance'
-import { canPay, damCost, otterHere, type BaseState } from '../sim/base'
+import { canPay, canRaiseDam, damCost, otterHere, type BaseState } from '../sim/base'
 import { countOf, upgradeCost } from '../sim/build'
 import { BUILDINGS, type BuildingKind } from '../sim/catalog'
 import { hasKitchen } from '../sim/kitchen'
@@ -13,6 +13,7 @@ import type { Mode } from '../game/mode'
 import { esc } from './bits'
 import { byTouch } from './guide'
 import type { Social } from './colony'
+import { hasWalls } from './lessons'
 import { DECOR_WORDS, PLACE_WORDS } from './words'
 
 export interface Hint {
@@ -26,7 +27,7 @@ export interface Hint {
   marks?: Record<number, string>
 }
 /** The first steps of a new village. After these the player knows the game. */
-export const STEPS = 8
+export const STEPS = 9
 
 /** One line of guidance for whatever the player can best do next. */
 export function hintFor(realm: Realm, mode: Mode, { visiting, online }: Social): Hint {
@@ -79,10 +80,12 @@ export function hintFor(realm: Realm, mode: Mode, { visiting, online }: Social):
   const cost = damCost(state)
   if (foxesKnow(state) && state.nights === 0) {
     if (!has('tower') && !state.beavers.some((b) => b.job === 'guard')) return first(6, beaver(affordable('tower') ? 'I saw fox tracks! Build a watchtower near the barn.' : 'I saw fox tracks! We need goods for a watchtower.'), place('tower'))
-    return first(7, beaver('Ready for the foxes? Tap Night when you are. If we lose, we just repair and try again.'), ['open:night'])
+    if (!hasWalls(state)) return first(7, beaver('Foxes run straight for the barn. Slow them down with fences or walls: tap Build and scroll down.'), ['open:build', 'decor:fence', 'decor:wall'])
+    return first(8, beaver('Ready for the foxes? Tap Night when you are. If we lose, we just repair and try again.'), ['open:night'])
   }
-  if (cost && canPay(state, cost)) return { ...beaver('We have enough to raise the dam!'), press: ['open:dam', 'dam'], ...(state.damLevel === 1 ? { step: 8 } : {}) }
-  if (state.damLevel === 1) return first(8, beaver('Save planks and stone for the dam. A miner cuts stone faster: tap Village.'))
+  if (canRaiseDam(state)) return { ...beaver('We have enough to raise the dam!'), press: ['open:dam', 'dam'], ...(state.damLevel === 1 ? { step: 9 } : {}) }
+  if (cost && canPay(state, cost)) return { ...beaver('We have enough for the dam, but first we must survive another night. Tap Night when you are ready.'), press: ['open:night'] }
+  if (state.damLevel === 1) return first(9, beaver('Save planks and stone for the dam. A miner cuts stone faster: tap Village.'))
 
   const { kitchen, stock, hearts } = state
   if (kitchen.ready) return beaver('Something smells good! Tap the kitchen.')

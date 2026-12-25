@@ -140,3 +140,4 @@ h2 + .sub { padding-right: 46px; }
 @media (max-width: 370px) { .placing { gap: 6px; padding: 8px; } .placing .btn.go { padding: 6px 9px; } .tile img { width: 66px; height: 66px; } }
 @media (max-height: 560px) { .say { display: none; } }
 @media (prefers-reduced-motion: reduce) { .charm, .night.cards, .point, .tag .here { animation: none; } .tool.ready { animation: none; } .sheet, .scrim { transition: none; } }
+.done { color: #4c7a2e; }

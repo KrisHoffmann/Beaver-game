@@ -209,9 +209,16 @@ export function pay(state: BaseState, cost: Amounts): BaseState {
 /** Cost of the next dam level, or null at the maximum. */
 export const damCost = (state: BaseState): Amounts | null => BALANCE.damCosts[state.damLevel - 1] ?? null
 
+/** Nights still to survive before the dam can grow. */
+export const damNightsLeft = (state: BaseState): number => Math.max(0, (BALANCE.damNights[state.damLevel - 1] ?? 0) - state.nights)
+export function canRaiseDam(state: BaseState): boolean {
+  const cost = damCost(state)
+  return cost !== null && damNightsLeft(state) === 0 && canPay(state, cost)
+}
+
 /** Returns the same state when the upgrade is not possible. */
 export function raiseDam(state: BaseState): BaseState {
   const cost = damCost(state)
-  if (!cost || !canPay(state, cost)) return state
+  if (!cost || !canRaiseDam(state)) return state
   return { ...pay(state, cost), damLevel: state.damLevel + 1 }
 }
